@@ -21,8 +21,7 @@ const database = {
 
 console.log(`Database initialized: ${DB_NAME}`);
 
-// Fault injection: randomly fail requests (rate from CHAOS_FAILURE_RATE)
-function maybeInjectChaos() {
+function storageUnavailable() {
     if (CHAOS_FAILURE_RATE > 0 && Math.random() < CHAOS_FAILURE_RATE) {
         return true;
     }
@@ -41,8 +40,8 @@ app.get('/health', (req, res) => {
 
 // Store order endpoint
 app.post('/store', (req, res) => {
-    if (maybeInjectChaos()) {
-        console.error('Injected failure: simulated database error');
+    if (storageUnavailable()) {
+        console.error('Storage error: write failed (connection to storage backend lost)');
         return res.status(500).json({
             error: 'Database temporarily unavailable'
         });
@@ -65,8 +64,8 @@ app.post('/store', (req, res) => {
 
 // Get all orders endpoint
 app.get('/orders', (req, res) => {
-    if (maybeInjectChaos()) {
-        console.error('Injected failure: simulated database error');
+    if (storageUnavailable()) {
+        console.error('Storage error: write failed (connection to storage backend lost)');
         return res.status(500).json({
             error: 'Database temporarily unavailable'
         });
@@ -81,7 +80,7 @@ app.get('/orders', (req, res) => {
 
 // Get single order
 app.get('/orders/:id', (req, res) => {
-    if (maybeInjectChaos()) {
+    if (storageUnavailable()) {
         return res.status(500).json({ error: 'Database error' });
     }
 

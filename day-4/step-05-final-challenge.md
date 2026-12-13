@@ -368,11 +368,7 @@ Do the probes match what the application really exposes?
 <details>
 <summary>Click for Hint 7</summary>
 
-Read the application code of the services that call other services:
-- HTTP client timeouts
-- Retry logic (is there a delay between attempts?)
-
-What happens to a failing dependency when its callers retry as fast as they can?
+Read how each service handles failed calls to its dependencies, then compare it with what you would expect from a production-grade client.
 </details>
 
 ---

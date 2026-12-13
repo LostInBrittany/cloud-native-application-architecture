@@ -5,7 +5,7 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
-// Session cache: keeps the data of every validated token
+// Token cache
 const tokenCache = [];
 
 // Health endpoint
@@ -27,7 +27,7 @@ app.post('/auth/validate', (req, res) => {
         token: token,
         timestamp: Date.now(),
         userId: `user-${Math.random().toString(36).substring(7)}`,
-        sessionData: Buffer.alloc(1024 * 100, 1), // ~100KB of session data
+        sessionData: Buffer.alloc(1024 * 100, 1),
         metadata: {
             ip: '10.0.0.1',
             userAgent: 'CloudMart-Client/1.0',

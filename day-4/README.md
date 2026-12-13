@@ -120,7 +120,7 @@ It's Friday, 4:47 PM. Your e-commerce platform is down. The CEO is watching. Sev
 **Your mission:**
 1. **Triage** – Identify all issues
 2. **Root Cause Analysis** – Understand what's broken and why
-3. **Fix** – Repair all bugs systematically
+3. **Fix** – Repair everything systematically
 4. **Verify** – Prove the system is healthy under sustained traffic
 5. **Report** – Write an incident report (timeline, root cause, fix and prevention for each issue)
 
