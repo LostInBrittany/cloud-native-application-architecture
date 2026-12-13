@@ -72,7 +72,7 @@ The Deployment with both probes is a new file, `k8s/day-2/log-service-v3.yaml` (
 ```
 
 * The **liveness** probe calls `/healthz` every 3 seconds. After 3 consecutive failures, the container is **restarted**.
-* The **readiness** probe calls `/readyz` every 3 seconds. While it fails, the Pod stays `Running` but receives **no traffic**: its endpoint is marked `ready: false` in the Service's EndpointSlice and it receives no traffic.
+* The **readiness** probe calls `/readyz` every 3 seconds. While it fails, the Pod stays `Running` but receives **no traffic**: its endpoint is marked `ready: false` in the Service's EndpointSlice.
 
 > **Warning: do not make liveness depend on other services.**
 > A classic anti-pattern is a liveness endpoint that checks the database (or any other dependency). When the database has a hiccup, **every** Pod fails its liveness probe at the same time, Kubernetes restarts them all, and a small outage becomes a big one (plus a restart storm when the database comes back). Liveness answers only "is **this process** stuck?". Dependencies belong to readiness (and even there, be careful).
