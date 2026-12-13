@@ -38,12 +38,31 @@ Tempo is Grafana's high-volume, cost-effective trace backend.
 
 ### Task 2.1: Install Tempo
 
-```bash
-helm upgrade --install tempo grafana/tempo \
-  --namespace monitoring \
-  --set tempo.receiver.otlp.protocols.grpc.endpoint="0.0.0.0:4317" \
-  --set tempo.receiver.otlp.protocols.http.endpoint="0.0.0.0:4318"
+Tempo has to accept spans from our services over OTLP. gRPC (port `4317`) and HTTP (port `4318`) listen on all interfaces, so pods in other namespaces can reach them. `k8s/day-3/tempo-values.yaml`:
+
+```yaml
+# Tempo single binary, with the OTLP receivers listening on all interfaces
+# so that the services in other namespaces can send spans to it.
+tempo:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
 ```
+
+```bash
+helm upgrade --install tempo grafana-community/tempo \
+  --version 3.2.2 \
+  --namespace monitoring \
+  --values k8s/day-3/tempo-values.yaml
+
+kubectl get pods -n monitoring -l app.kubernetes.io/name=tempo
+```
+
+Pinned chart: `grafana-community/tempo` `3.2.2` (Tempo 3.1.2). The repository `grafana-community` was added in step 6.
 
 ## 3. Instrumenting Services with OpenTelemetry
 
@@ -214,24 +233,39 @@ kubectl apply -f k8s/day-3/echo-service-with-otel.yaml
 
 ## 5. Visualizing in Grafana
 
-### Task 5.1: Add Tempo as a Data Source
+### Task 5.1: Check the Tempo Data Source
 
-1.  **Add Data Source**:
-    *   Go to Grafana -> Configuration -> Data Sources -> Add data source
-    *   Type: **Tempo**
-    *   URL: `http://tempo.monitoring.svc.cluster.local:3200`
-    *   Save & Test.
+Tempo was provisioned in `grafana-values.yaml` (step 6), with the fixed UID `tempo`:
+
+```yaml
+- name: Tempo
+  type: tempo
+  uid: tempo
+  access: proxy
+  url: http://tempo.monitoring.svc.cluster.local:3200
+```
+
+Nothing to add by hand. Open **Connections** → **Data sources** → **Tempo** and click **Save & test**: you should see "Data source is working".
 
 ### Task 5.2: Generate Traffic and Explore
 
-2.  **Generate some requests**:
+1.  **Generate some requests**:
     ```bash
     # Generate a few requests to create traces
-    for i in {1..5}; do curl localhost:8080/logs; sleep 1; done
+    for i in {1..5}; do curl localhost:8080/log; sleep 1; done
     ```
 
+2.  **Check that Tempo receives spans** (without Grafana):
+    ```bash
+    kubectl port-forward -n monitoring svc/tempo 3200:3200 &
+    curl -s "http://localhost:3200/api/search?limit=5"
+    curl -s "http://localhost:3200/api/search/tag/service.name/values"
+    kill %1
+    ```
+    The first call lists recent traces (`traceID`, `rootServiceName`, `durationMs`). The second must contain both `log-service` and `echo-service`. If the list is empty, wait about 15 seconds after the requests and retry; if it stays empty, check `kubectl logs deploy/log-service` for OpenTelemetry errors and that the `OTEL_EXPORTER_OTLP_ENDPOINT` of the Deployment points to `tempo.monitoring.svc.cluster.local:4317`.
+
 3.  **Explore traces in Grafana**:
-    *   Go to Explore -> Select **Tempo** data source
+    *   Go to **Explore** and select the **Tempo** data source
     *   Search by:
         - **Service Name**: `log-service`
         - Or **Trace ID** if you have one from logs

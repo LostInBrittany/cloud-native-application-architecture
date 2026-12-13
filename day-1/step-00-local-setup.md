@@ -117,6 +117,11 @@ The whole course runs on a local cluster, so your laptop matters:
 
 Day 1 is light. Later days run more pods (and, on Day 3, an observability stack), so fix the memory setting now.
 
+Measured peak memory used by the k3d containers (`docker stats --no-stream`, Apple Silicon, k3s v1.37.3):
+
+* Day 3, with the full observability stack (Loki, Fluent Bit, Grafana, Prometheus, Tempo) and the instrumented services running: **about 4 GB** (server about 1.5 GB, each agent 1.1 to 1.3 GB).
+* The other days are measured in the final dry run.
+
 ---
 
 ## 5. Pre-pull the Images (Do This at Home)

@@ -157,35 +157,90 @@ We will install a standalone Prometheus server (connected to our existing Grafan
 
 ### Task 3.1: Install via Helm
 
+The values file `k8s/day-3/prometheus-values.yaml` keeps only the Prometheus server and switches off the extra components (Alertmanager, kube-state-metrics, node-exporter, Pushgateway) to save memory. A 5s scrape interval makes testing faster:
+
+```yaml
+# Trimmed Prometheus: only the server, to fit on a laptop.
+alertmanager:
+  enabled: false
+kube-state-metrics:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+
+server:
+  global:
+    # A 5s scrape interval makes testing faster
+    scrape_interval: 5s
+    scrape_timeout: 4s
+```
+
 ```bash
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
 helm repo update
 
 helm upgrade --install prometheus prometheus-community/prometheus \
+  --version 31.2.0 \
   --namespace monitoring \
-  --set alertmanager.enabled=false \
-  --set kubeStateMetrics.enabled=false \
-  --set prometheus-pushgateway.enabled=false \
-  --set server.global.scrape_interval=5s \
-  --set server.global.scrape_timeout=4s
+  --values k8s/day-3/prometheus-values.yaml
+
+kubectl get pods -n monitoring -l app.kubernetes.io/name=prometheus
 ```
-*(We disable extra components to save resources. 5s scrape interval makes testing faster).*
+
+Pinned chart: `prometheus-community/prometheus` `31.2.0` (Prometheus v3.17.0). The pod `prometheus-server-...` shows `2/2` once it is ready (Prometheus and a config-reloader).
+
+### Task 3.2: Check That Prometheus Scrapes Your Pod
+
+Prometheus discovers pods through the `prometheus.io/*` annotations we added in Task 2.3 and 2.4. Let's prove it works before touching Grafana:
+
+```bash
+kubectl port-forward -n monitoring svc/prometheus-server 9090:80 &
+```
+
+1.  Open [http://localhost:9090/targets](http://localhost:9090/targets). Under the `kubernetes-pods` job you should see your `log-service` and `echo-service` pods as `UP`.
+2.  Or query it from the terminal:
+    ```bash
+    curl -s -G http://localhost:9090/api/v1/query --data-urlencode 'query=up{app="log-service"}'
+    ```
+    The result contains `"value":[...,"1"]`: `up` = `1` means the last scrape succeeded. If you see `0`, or no result, check the annotations on the pod template and that the pod really serves `/metrics` on port 8080.
+
+When you are done, stop the port-forward:
+
+```bash
+kill %1
+```
 
 ## 4. Connecting Grafana
 
-Now we link our **Step 6 Grafana** to our **Step 7 Prometheus**.
+In step 6 we provisioned Prometheus as a data source in `grafana-values.yaml`:
 
-### Task 4.1: Add Data Source
+```yaml
+- name: Prometheus
+  type: prometheus
+  uid: prometheus
+  access: proxy
+  url: http://prometheus-server.monitoring.svc.cluster.local
+```
+
+So there is nothing to add by hand: it started working as soon as Prometheus came up.
+
+### Task 4.1: Check the Data Source
 1.  Open Grafana: [http://localhost:8080/grafana](http://localhost:8080/grafana) (admin/admin).
-2.  **Connections** -> **Data Sources** -> **Add new**.
-3.  Select **Prometheus**.
-4.  URL: `http://prometheus-server.monitoring.svc.cluster.local`
-5.  Click **Save & Test**.
+2.  **Connections** → **Data sources** → **Prometheus**.
+3.  Click **Save & test**. You should see "Successfully queried the Prometheus API.".
 
 ## 5. Visualizing Metrics
 
+Generate some traffic first, so there is something to graph:
+
+```bash
+for i in {1..20}; do curl -s -o /dev/null http://localhost:8080/log; done
+```
+
 ### Task 5.1: Run PromQL Queries
-Go to **Explore** -> Select **Prometheus**.
+Go to **Explore** and select **Prometheus**.
 
 Try these queries:
 *   **Current total** (raw counter value):
@@ -207,7 +262,7 @@ Try these queries:
     ```
 
 ### Task 5.2: Create a Dashboard
-1.  **Dashboards** -> **New Dashboard**.
+1.  **Dashboards** → **New** → **New dashboard**.
 2.  Build a panel using the queries above.
 
 ---

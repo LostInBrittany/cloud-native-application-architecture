@@ -8,7 +8,7 @@ At the end of this day, you should be able to:
 *   Understand and implement **application-level resilience patterns** (timeouts, retries).
 *   Trace a request across multiple services using **distributed tracing** (manually).
 *   Explain the "Three Pillars of Observability": **Logs, Metrics, and Traces**.
-*   Ship structured logs to a centralized system (conceptually).
+*   Ship structured logs to a centralized system.
 *   Expose application metrics and visualize them in **Prometheus & Grafana**.
 *   **Debug** a broken distributed application using a systematic approach.
 

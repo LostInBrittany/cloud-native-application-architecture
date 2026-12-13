@@ -14,5 +14,12 @@ ghcr.io/k3d-io/k3d-proxy:5.9.0
 ghcr.io/k3d-io/k3d-tools:5.9.0
 # Not listed: ghcr.io/clevercloud/test-pod-prime-numbers and test-pod-memory-grabber
 # (amd64 only; build-all.sh builds prime-numbers and memory-grabber locally instead).
-# Day 3 / Day 4 Helm chart images (Grafana stack, etc.) are added once the chart
-# versions are pinned.
+# Day 3 Helm chart images (pinned chart versions: loki 22.0.1, grafana 15.0.0, tempo 3.2.2,
+# fluent-bit 0.59.0, prometheus 31.2.0). All checked with docker manifest inspect for arm64.
+docker.io/grafana/loki:3.7.11
+docker.io/kiwigrid/k8s-sidecar:2.14.3
+docker.io/grafana/grafana:13.4.0-distroless
+docker.io/grafana/tempo:3.1.2
+cr.fluentbit.io/fluent/fluent-bit:5.2.1
+quay.io/prometheus/prometheus:v3.17.0
+quay.io/prometheus-operator/prometheus-config-reloader:v0.95.2
