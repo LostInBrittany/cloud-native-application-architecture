@@ -142,7 +142,7 @@ All scripts are run **from the repository root**:
 ### Conventions used in the steps
 
 * **Inspect, then apply.** The repository ships the manifest for every step. You are not asked to type YAML: open the file, read the explanation in the step (the snippets match the file), then `kubectl apply -f` it. Each step changes one thing, so you can see its effect.
-* **Optional (for fast finishers).** Material labelled this way is extra: it is never needed for the next steps, and you can skip it when time is short. It appears in Day 2 (the Helm step), and in Day 4 (user namespaces and ValidatingAdmissionPolicy in step 1, in-place pod resize and the PDB-blocks-a-drain demo in step 2). All Day 3 steps are core. Nothing else is cut for time.
+* **Optional (for fast finishers).** Material labelled this way is extra: it is never needed for the next steps, and you can skip it when time is short. It appears in Day 2 (Option C, bring your own code, in step 1, and the Helm step) and in Day 4 (user namespaces and ValidatingAdmissionPolicy in step 1, in-place pod resize and the PDB-blocks-a-drain demo in step 2). All Day 3 steps are core. Nothing else is cut for time.
 * **Rebuilt images.** When a step rebuilds an image that keeps its tag, you import it again (`k3d image import ... -c dayN`) and run `kubectl rollout restart deployment/<name>`, because Kubernetes does not re-pull an image it already has.
 
 You are expected to:
