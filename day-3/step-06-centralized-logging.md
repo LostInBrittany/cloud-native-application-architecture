@@ -422,10 +422,11 @@ Try these queries in the query bar:
     {app="log-service"} | json | method="GET"
     ```
 *   **Find a Trace**:
-    Take a Trace ID from your terminal output and search for it:
+    The OpenTelemetry services of step 8 add a `trace_id` field to their JSON logs. Once you have them running, take a trace ID and search for it:
     ```logql
-    {app=~".+"} | json | traceId="YOUR-TRACE-ID-HERE"
+    {app=~".+"} | json | trace_id="YOUR-TRACE-ID-HERE"
     ```
+    In step 8 you will not even need to copy it: Grafana turns `trace_id` into a clickable link to the trace.
 
 > You now have a production-grade logging system running locally!
 

@@ -104,7 +104,7 @@ The whole configuration is done with **environment variables** (`OTEL_*`): the s
     ```
 
     - `CMD ["node", "--import", "@opentelemetry/auto-instrumentations-node/register", "server.js"]` is the zero-code part. `--import` preloads a module before `server.js`.
-    - Our services are ES modules (`import express from "express"`). For those, OTel needs one more hook to be able to patch Express; that is the `NODE_OPTIONS` line. Without it you still get the HTTP and `fetch` spans, but not the Express route spans. (It prints an `ExperimentalWarning` at startup; that is expected.)
+    - Our services are ES modules (`import express from "express"`). For those, OTel needs one more hook to be able to patch Express; that is the `NODE_OPTIONS` line. Without it you still get the HTTP and `fetch` spans, but not the Express route spans. (It prints an `ExperimentalWarning` at startup; that is expected. Node.js marks `--experimental-loader` as experimental and may remove it one day, but upstream OpenTelemetry still documents it for ES modules, and its replacement `module.register()` is itself deprecated on Node 26 (DEP0205). So the course keeps the flag for now.)
 3.  **One line in the logs**: the `trace_id` of the active span is added to every JSON log line, so that a log line can be linked to its trace:
 
     ```javascript
@@ -114,6 +114,8 @@ The whole configuration is done with **environment variables** (`OTEL_*`): the s
     ```
 
     `@opentelemetry/api` is the small, stable API package: it only reads the span that the auto-instrumentation has created. Outside a request, or if OTel is disabled, `getActiveSpan()` returns `undefined` and the field is simply left out.
+
+At startup you may also see a `MetadataLookupWarning`: the OTel resource detectors try to reach a cloud metadata server that does not exist on your laptop. It is harmless.
 
 Build and import both images:
 

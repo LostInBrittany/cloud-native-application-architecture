@@ -147,7 +147,7 @@ app.post("/echo", (req, res) => {
     });
 });
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
     // Intentionally log config at startup (safe subset only)
     console.log(
         JSON.stringify(
@@ -163,4 +163,13 @@ app.listen(port, () => {
             2
         )
     );
+});
+
+// Graceful shutdown. The OpenTelemetry register hook has its own SIGTERM handler that
+// flushes the spans but never exits, so we stop the HTTP server and exit ourselves
+// (otherwise Kubernetes waits the full grace period and then kills the pod).
+process.on("SIGTERM", () => {
+    server.close(() => setTimeout(() => process.exit(0), 300)); // short delay: let OTel flush
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), 1500).unref();
 });
