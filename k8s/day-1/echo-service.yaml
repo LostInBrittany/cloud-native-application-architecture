@@ -35,7 +35,7 @@ metadata:
   labels:
     app: echo-service
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: echo-service
   ports:

@@ -60,58 +60,109 @@ If `kubectl` is missing, install it using the **official Kubernetes documentatio
 👉 [https://kubernetes.io/docs/tasks/tools/](https://kubernetes.io/docs/tasks/tools/)
 
 > Do **not** install Kubernetes itself manually.
-> We will use `kind` to create and manage the cluster.
+> We will use `k3d` to create and manage the cluster.
 
 ---
 
-## 3. `kind` (Kubernetes IN Docker)
+## 3. `k3d` (k3s in Docker)
 
-We use **kind** to run Kubernetes locally inside containers.
+We use **k3d** to run Kubernetes locally inside Docker containers. It wraps **k3s**, a lightweight, CNCF-certified Kubernetes distribution.
 
-Why `kind`:
+Why `k3d`:
 
-* fast startup
-* reproducible clusters
-* close to real Kubernetes behavior
-* well suited for local development and teaching
+* fast: a cluster is ready in under a minute
+* disposable: create it, break it, delete it, start again
+* a built-in `LoadBalancer`: Services are reachable from your laptop straight from your browser or `curl`
+* the same on macOS, Linux and Windows (WSL2)
+* certified Kubernetes (k3s passes the CNCF conformance tests)
+
+### Install
+
+**macOS** (Homebrew):
+
+```bash
+brew install k3d
+```
+
+**Linux** (pinned install script):
+
+```bash
+curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | TAG=v5.9.0 bash
+```
+
+**Windows**: run everything **inside WSL2** (Ubuntu) with Docker Desktop's WSL integration enabled. In WSL2, use the Linux command above. If you prefer a native install, either of these works from PowerShell:
+
+```powershell
+choco install k3d
+winget install k3d
+```
 
 ### Verify installation
 
 ```bash
-kind version
+k3d version
 ```
 
-If the command is not found, install `kind` following the **official documentation**:
-
-👉 [https://kind.sigs.k8s.io/docs/user/quick-start/](https://kind.sigs.k8s.io/docs/user/quick-start/)
-
-Choose the installation method appropriate for your operating system.
-
-After installation, verify again:
-
-```bash
-kind version
-```
+Expected result: `k3d version v5.9.0` (or a close v5 release).
 
 ---
 
-## 4. Creating the Local Kubernetes Cluster
+## 4. Machine Requirements
+
+The whole course runs on a local cluster, so your laptop matters:
+
+* **8 GB of RAM minimum** on the laptop
+* **Docker must be allowed to use at least 6 GB** (Docker Desktop: Settings → Resources → Memory; on Windows, the WSL2 limit in `.wslconfig`)
+* about 10 GB of free disk space for images
+
+Day 1 is light. Later days run more pods (and, on Day 3, an observability stack), so fix the memory setting now.
+
+---
+
+## 5. Pre-pull the Images (Do This at Home)
+
+Classroom networks are slow, and Docker Hub rate-limits anonymous pulls. **Before the first session**, from the root of the repository, run:
+
+```bash
+./scripts/prepull.sh
+```
+
+It downloads every third-party image used during the course (base images, k3s, curl, nginx, and so on) into your local Docker. If it is already done, class starts faster for everyone.
+
+---
+
+## 6. Creating the Local Kubernetes Cluster
 
 Each student will run **their own local Kubernetes cluster**.
 
-We will use a **simple, default cluster configuration**.
-
-Create the cluster:
+Create it:
 
 ```bash
-kind create cluster
+k3d cluster create day1 --image rancher/k3s:v1.37.3-k3s1 -p "8080:8080@loadbalancer"
 ```
 
-⏳ This may take a few minutes.
+What this does:
+
+* creates a single-node cluster named `day1`
+* **pins the Kubernetes version** (k3s v1.37.3) so everyone runs the same thing
+* maps port `8080` of your laptop to port `8080` of the cluster's load balancer: any Kubernetes Service of type `LoadBalancer` on port 8080 will be reachable at `http://localhost:8080`
+
+⏳ This may take a minute (longer the first time, while the k3s image downloads).
+
+Each day of the course deletes the previous cluster and creates a new one. You will not need to do anything about `day1` until Day 2.
+
+### If the create command fails
+
+The most common cause is that **port 8080 is already in use** (another program, or a cluster from earlier). Find what is using it:
+
+* macOS / Linux: `lsof -i :8080`
+* Windows: `netstat -ano | findstr :8080`
+
+Stop that program, or delete the old cluster (`k3d cluster list`, then `k3d cluster delete <name>`), and run the create command again.
 
 ---
 
-## 5. Verify the Cluster Is Working
+## 7. Verify the Cluster Is Working
 
 Run:
 
@@ -127,8 +178,8 @@ Expected result:
 Example:
 
 ```text
-NAME                 STATUS   ROLES           AGE   VERSION
-kind-control-plane   Ready    control-plane   1m    v1.xx.x
+NAME                STATUS   ROLES           AGE   VERSION
+k3d-day1-server-0   Ready    control-plane   20s   v1.37.3+k3s1
 ```
 
 If the node is **not Ready**:
@@ -139,12 +190,12 @@ If the node is **not Ready**:
 
 ---
 
-## 6. Common Problems (Read This)
+## 8. Common Problems (Read This)
 
 Some issues are **very common**:
 
 * Docker is installed but not running
-* Docker does not have enough memory allocated
+* Docker does not have enough memory allocated (see the minimums above)
 * A VPN interferes with networking
 * An old or broken Kubernetes configuration exists in `~/.kube/config`
 
@@ -156,14 +207,14 @@ If something behaves strangely:
 
 ---
 
-## 7. Final Checkpoint (Mandatory)
+## 9. Final Checkpoint (Mandatory)
 
 Before continuing, you must be able to run **all three commands successfully**:
 
 ```bash
 docker version
 kubectl get nodes
-kind version
+k3d version
 ```
 
 If any of these fail:

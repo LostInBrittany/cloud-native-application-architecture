@@ -22,6 +22,7 @@ const port = Number(process.env.PORT ?? 8080);
 const APP_NAME = process.env.APP_NAME ?? "service-a";
 const APP_VERSION = process.env.APP_VERSION ?? "dev";
 const FEATURE_FLAG_X = process.env.FEATURE_FLAG_X ?? "off";
+const SERVICE_B_URL = process.env.SERVICE_B_URL ?? "http://service-b:8080";
 
 /**
  * Health endpoint (for k8s probes later)
@@ -44,7 +45,7 @@ app.get("/info", async (_req, res) => {
 
     let serviceBResponse;
     try {
-        const response = await fetch("http://service-b:8080/info");
+        const response = await fetch(`${SERVICE_B_URL}/info`);
         serviceBResponse = await response.json();
     } catch (error) {
         console.error("Failed to fetch service-b info:", error);
