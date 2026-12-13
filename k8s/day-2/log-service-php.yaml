@@ -1,22 +1,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: log-service-php
+  name: log-service
   labels:
-    app: log-service-php
+    app: log-service
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: log-service-php
+      app: log-service
   template:
     metadata:
       labels:
-        app: log-service-php
+        app: log-service
     spec:
       containers:
-        - name: log-service-php
-          image: log-service-php:v1
+        - name: log-service
+          image: log-service:v1-php
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -29,13 +29,13 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: log-service-php
+  name: log-service
   labels:
-    app: log-service-php
+    app: log-service
 spec:
   type: LoadBalancer
   selector:
-    app: log-service-php
+    app: log-service
   ports:
     - name: http
       port: 8080

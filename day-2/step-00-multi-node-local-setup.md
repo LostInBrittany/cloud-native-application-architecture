@@ -1,22 +1,24 @@
-# Preparing a Multi-Node Local Kubernetes Cluster (Important)
-
+# Step 0 – From One Node to Three
 
 Many Kubernetes features only make sense when:
+
 - there is more than one node
 - the scheduler has real choices to make
 
-For Day 2, we will recreate our local cluster with **multiple worker nodes**.
+Your Day 1 cluster has a single node. For Day 2, we replace it with a cluster that has **three nodes**.
 
 ---
 
 ## Why We Are Doing This
 
 A single-node cluster is sufficient for:
+
 - basic deployments
 - Services
 - self-healing demonstrations
 
 It is **not sufficient** to meaningfully explore:
+
 - resource requests and limits
 - scheduling decisions
 - taints and tolerations
@@ -26,75 +28,80 @@ To observe these mechanisms, Kubernetes needs **options**.
 
 ---
 
-## Step 0 – Choose Your Tool: Kind vs K3d
+## 1. Delete the Day 1 Cluster
 
-We have two excellent tools for running local Kubernetes clusters.
+Each day of the course deletes the previous cluster and creates its own. The Day 1 cluster also holds port `8080` on your laptop, so it has to go before we create the new one:
 
-### Option A: Kind (Kubernetes in Docker)
-*   **What is it?**: Uses official Kubernetes container images.
-*   **Pros**: Closest to "upstream" Kubernetes. Reference implementation.
-*   **Cons**: Can be heavy, slower to start, images are large.
-
-### Option B: K3d (K3s in Docker)
-*   **What is it?**: Runs **K3s** (a lightweight, certified Kubernetes distro) in Docker.
-*   **Pros**: Extremely fast, very low memory footprint, binary is small.
-*   **Cons**: Uses K3s (embedded SQLite by default), slightly different internal components (Traefik ingress by default).
-
-**For Day 2, we will use K3d.**
-
-For this workshop, we use **k3d** to run a local Kubernetes cluster. k3d provides a lightweight, multi-node Kubernetes setup that behaves consistently across **Linux, Windows (WSL2), and macOS**. It offers built-in load balancer support and simple port mappings, which lets us access services via `localhost` without resorting to `kubectl port-forward`, custom networking hacks, or OS-specific workarounds. This keeps the focus on **Kubernetes concepts** rather than local environment differences.
-
----
-
-## Step 1 – Install K3d
-
-If you don't have it yet:
-
-**Mac/Linux:**
 ```bash
-curl -s https://raw.githubusercontent.com/k3d-io/k3d/main/install.sh | bash
-```
-
-**Mac (Homebrew):**
-```bash
-brew install k3d
-```
-
-Verify it:
-```bash
-k3d version
+k3d cluster delete day1
 ```
 
 ---
 
-## Step 2 – Create a Multi-Node Cluster
+## 2. Create the Day 2 Cluster
 
 We want a cluster named `day2` with:
-*   1 Server node (Control Plane)
-*   2 Agent nodes (Workers)
-*   **Important**: We will disable the default LoadBalancer (`servicelb`) so we can learn to install MetalLB manually.
 
-Run this command:
+* 1 server node (the control plane)
+* 2 agent nodes (the workers)
 
 ```bash
-k3d cluster create day2 --agents 2 -p "8080:8080@loadbalancer"
+k3d cluster create day2 --image rancher/k3s:v1.37.3-k3s1 --agents 2 -p "8080:8080@loadbalancer"
 ```
 
-*   `--agents 2`: Spawns two worker nodes.
-*   `-p "8080:8080@loadbalancer"`: Maps port 8080 on your laptop to port 8080 on the cluster load balancer. This allows you to access services directly!
+* `--image rancher/k3s:v1.37.3-k3s1`: pins the Kubernetes version, so everyone runs the same thing.
+* `--agents 2`: spawns two worker nodes.
+* `-p "8080:8080@loadbalancer"`: maps port 8080 on your laptop to port 8080 on the cluster load balancer, so a Service of type `LoadBalancer` on port 8080 is reachable at `http://localhost:8080`.
 
-Verify the nodes:
+⏳ This takes well under a minute once the k3s image is on your laptop.
+
+> **Clusters are disposable.** We just deleted a cluster and recreated a bigger one in about 20 seconds. That is the point of local clusters (and, later, of cloud clusters managed as code): when something is badly broken, you do not repair it, you delete it and start again. We will do this at the start of every day.
+
+### If the create command fails
+
+The most common cause is that **port 8080 is already in use** (another program, or a cluster from earlier). Find what is using it:
+
+* macOS / Linux: `lsof -i :8080`
+* Windows: `netstat -ano | findstr :8080`
+
+Stop that program, or delete the old cluster (`k3d cluster list`, then `k3d cluster delete <name>`), and run the create command again.
+
+---
+
+## 3. Verify the Nodes
 
 ```bash
 kubectl get nodes
 ```
 
-You should see 3 nodes:
-*   `k3d-day2-server-0`
-*   `k3d-day2-agent-0`
-*   `k3d-day2-agent-1`
+You should see 3 nodes, all `Ready`:
+
+```text
+NAME                STATUS   ROLES           AGE   VERSION
+k3d-day2-agent-0    Ready    <none>          15s   v1.37.3+k3s1
+k3d-day2-agent-1    Ready    <none>          15s   v1.37.3+k3s1
+k3d-day2-server-0   Ready    control-plane   25s   v1.37.3+k3s1
+```
 
 ✅ **Checkpoint**: You have a multi-node cluster running!
+
+---
+
+## 4. Get the Images Into the Cluster
+
+Day 1 images are not in the new cluster: every cluster has its own image store, and it starts empty. Make sure the Day 1 images exist on your laptop, then import the one we need right now:
+
+```bash
+docker image ls echo-service:dev
+```
+
+If that shows nothing, rebuild it: `docker build -t echo-service:dev services/day-1/echo-service`.
+
+```bash
+k3d image import echo-service:dev -c day2
+```
+
+> **Catch-up shortcut.** If you fall behind (or need to rebuild everything after a cluster reset), two scripts do it for you: `scripts/build-all.sh` builds every image of the course with the tags used in the docs, and `scripts/import-day.sh 2 day2` imports all the Day 2 images into the `day2` cluster in one go.
 
 ---
 
@@ -119,7 +126,7 @@ This is still a **local learning environment**:
 * networking and storage are simplified
 * performance characteristics are not realistic
 
-That’s fine.
+That's fine.
 
 What matters is:
 
@@ -129,62 +136,44 @@ What matters is:
 
 ---
 
-## Step 3 – Verify LoadBalancer Support (Default)
+## 5. Verify LoadBalancer Support (Default)
 
-K3d/K3s comes with a built-in Load Balancer called `svclb` (Service Load Balancer).
-This means `type: LoadBalancer` works "out of the box".
+k3s comes with a built-in load balancer called `servicelb`. This means `type: LoadBalancer` works "out of the box".
 
 Let's use our **echo-service** from Day 1 to prove it.
 
-1.  **Ensure you have the image**:
-
-    ```bash
-    docker build -t echo-service:dev ./services/day-1/echo-service
-    ```
-
-2.  **Import the image into K3d**:
-
-    ```bash
-    k3d image import echo-service:dev -c day2
-    ```
-
-3.  **Deploy**:
+1.  **Deploy** (the manifest listens on port 8080):
 
     ```bash
     kubectl apply -f k8s/day-2/echo-service.yaml
     ```
 
-    *(Note: This service listens on port 8080).*
-
-4.  **Watch it get an IP**:
+2.  **Watch it get an IP**:
 
     ```bash
     kubectl get svc echo-service -w
     ```
 
-    You should see an `EXTERNAL-IP` appear (likely matching a Node IP).
+    You should see an `EXTERNAL-IP` appear (one IP per node). Press `Ctrl+C` to stop watching.
 
     ```text
-    NAME           TYPE           CLUSTER-IP     EXTERNAL-IP      PORT(S)          AGE
-    echo-service   LoadBalancer   10.43.x.x      172.20.0.3       8080:31976/TCP   5s
+    NAME           TYPE           CLUSTER-IP     EXTERNAL-IP                        PORT(S)          AGE
+    echo-service   LoadBalancer   10.43.x.x      172.19.0.3,172.19.0.4,172.19.0.5   8080:32013/TCP   15s
     ```
 
     **Success!** The built-in controller assigned an IP.
 
-5.  **Access the Service**:
+3.  **Access the Service**:
 
-    Because we mapped port 8080 when creating the cluster, you can access the service directly!
+    Because we mapped port 8080 when creating the cluster, you can access the service directly:
 
-    **Open in Browser:** [http://localhost:8080/info](http://localhost:8080/info)
-
-    **Or via curl:**
     ```bash
     curl localhost:8080/info
     ```
 
-    You should see the JSON log response from your service.
+    You should see the JSON response from the service.
 
-6.  **Cleanup**:
+4.  **Cleanup**:
 
     ```bash
     kubectl delete -f k8s/day-2/echo-service.yaml
@@ -195,18 +184,12 @@ Let's use our **echo-service** from Day 1 to prove it.
 ## Final Checkpoint
 
 Before continuing, ensure:
-1.  Running `kubectl get nodes` shows 3 nodes (`server-0`, `agent-0`, `agent-1`).
-2.  You understand that we are using **K3d** now.
 
-```bash
-kubectl get nodes
-kubectl get pods -o wide
-```
+1.  `kubectl get nodes` shows 3 nodes (`server-0`, `agent-0`, `agent-1`).
+2.  `curl localhost:8080/info` answered while echo-service was deployed.
 
 And explain:
 
 * how many nodes exist
-* where a Pod is running
-* why Kubernetes made that choice
-
-
+* where a Pod would run if you deployed one now
+* why Kubernetes would make that choice

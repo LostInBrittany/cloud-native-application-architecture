@@ -21,7 +21,6 @@ build log-service:v1 "$S/day-2/log-service-step-01"
 build log-service:v2 "$S/day-2/log-service-step-06"
 build log-service:v3 "$S/day-2/log-service-step-07"
 build log-service:v1-php "$S/day-2/log-service-php"
-docker tag log-service:v1-php log-service-php:v1   # tag used by k8s/day-2/log-service-php.yaml
 build memory-grabber:latest "$S/day-2/memory_grabber"
 build prime-numbers:latest "$S/day-2/prime_numbers"
 

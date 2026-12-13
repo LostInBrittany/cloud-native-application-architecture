@@ -12,7 +12,7 @@ CLUSTER="$2"
 
 case "$DAY" in
   1) IMAGES="echo-service:dev service-a:dev service-b:dev" ;;
-  2) IMAGES="log-service:v1 log-service:v2 log-service:v3 log-service-php:v1 log-service:v1-php memory-grabber:latest prime-numbers:latest" ;;
+  2) IMAGES="log-service:v1 log-service:v2 log-service:v3 log-service:v1-php memory-grabber:latest prime-numbers:latest" ;;
   3) IMAGES="echo-service-with-delay:latest log-service-with-service-dependencies:latest
              log-service-with-timeout:latest echo-service-with-tracing:latest log-service-with-tracing:latest
              echo-service-flaky:latest log-service-with-retries:latest

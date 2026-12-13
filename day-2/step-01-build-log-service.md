@@ -1,4 +1,4 @@
-# Step 1 – Build Your Own Log Service
+# Step 1 – Build and Deploy the Log Service
 
 ## Objectives
 
@@ -7,21 +7,23 @@ In Day 2, we need a service that we can **inspect and modify** to understand:
 
 * Health probes (Liveness/Readiness)
 * Configuration loading (ConfigMaps/Secrets)
-* Graceful shutdown
+* Rolling updates and rollbacks
 
-Therefore, your first task is to **build and deploy your own service**.
+Therefore, you will build and deploy **your own service**: the `log-service`.
 
 ---
 
 ## 1. The Specification
 
-You need to create a simple HTTP service (in Node, Python, Go, etc.) that:
+The `log-service` is a simple HTTP service that:
 
 1. Listens on port **8080**.
 2. Logs every request to **stdout** (JSON format preferred).
 3. Returns a JSON response containing:
     * The request details (method, path, headers).
-    * System information (hostname, environment variables).
+    * System information (hostname, version, log level).
+
+> **Security note**: a service that echoes its whole environment back to any caller leaks secrets (database passwords, API keys) to anyone who can reach it. That is why the spec returns only a few harmless settings, and why we will inject a real secret in Step 6 and never print it.
 
 ### Why "Build Your Own"?
 
@@ -31,76 +33,64 @@ Later today, we will ask you to *break* this service (e.g., make it unhealthy) t
 
 ## 2. Implementation
 
-Create a folder `log-service` (or use the provided skeleton).
+### Option A: Use the Reference Implementation (Default Path)
 
-### Option A: Use the Reference Implementation (Fast Path)
-
-We have provided a reference implementation in `services/day-2/log-service-step-1`.
-It uses Node.js and Express.
+We provide a reference implementation in `services/day-2/log-service-step-01`.
+It uses Node.js and Express. **Everyone follows this path**, so that the next steps work identically on every laptop.
 
 Review the code:
 
-* **[server.js](../../services/day-2/log-service-step-1/server.js)**: Note the request logging middleware.
-* **[Dockerfile](../../services/day-2/log-service-step-1/Dockerfile)**: Standard Node.js Alpine build.
+* **[server.js](../services/day-2/log-service-step-01/server.js)**: Note the request logging middleware.
+* **[Dockerfile](../services/day-2/log-service-step-01/Dockerfile)**: Standard Node.js Alpine build.
 
-To use this, build the image as `log-service:v1` and use the provided manifest  in `k8s/day-2`:
+You will build the image as `log-service:v1` and deploy it with the provided manifest:
 
-* **[log-service.yaml](../../k8s/day-2/log-service.yaml)**: Ready-to-use Kubernetes manifest.
-
-
+* **[log-service.yaml](../k8s/day-2/log-service.yaml)**: Ready-to-use Kubernetes manifest.
 
 ### Option B: Use the PHP Implementation (Alternative)
 
-If you prefer PHP, we also provided a simplified PHP version in `services/day-2/log-service-php`.
+If you prefer PHP, we also provide a simplified PHP version in `services/day-2/log-service-php`.
 
-* **[index.php](../../services/day-2/log-service-php/index.php)**: A simple script using PHP's built-in server.
-* **[Dockerfile](../../services/day-2/log-service-php/Dockerfile)**: Based on `php:alpine`.
+* **[index.php](../services/day-2/log-service-php/index.php)**: A simple script using PHP's built-in server.
+* **[Dockerfile](../services/day-2/log-service-php/Dockerfile)**: Based on `php:8.5-cli-alpine`.
 
-To use this, build the image as `log-service-php:v1` and use the provided manifest  in `k8s/day-2`:
+Build the image as `log-service:v1-php` and use this manifest instead of `log-service.yaml`:
 
-* **[log-service-php.yaml](../../k8s/day-2/log-service-php.yaml)**: Ready-to-use Kubernetes manifest.
+* **[log-service-php.yaml](../k8s/day-2/log-service-php.yaml)**: same Deployment name, Service name and label (`log-service`) as the Node version, so every later command works unchanged.
 
-### Option C: Bring Your Own Code (BYOC)
+> **The PHP version covers steps 1–5.** The ConfigMap, probe and rollout steps need the extra endpoints (`/admin`, `/healthz`, `/readyz`) that only the Node reference implements. From Step 6, switch to the Node reference.
 
-Feel free to write this in Python (Flask/FastAPI), Go, or Java.
-Just ensure it meets the **spec** above.
+### Option C: Bring Your Own Code (Optional, for fast finishers)
+
+Fast finishers can write their own version in Python (Flask/FastAPI), Go, or Java, as long as it meets the **specification** above. You would need to add the same endpoints as the Node reference in steps 6 and 7 yourself, so only try this if you have time to spare.
 
 ---
 
 ## 3. Build and Load the Image
 
-Once your code is ready, build the Docker image.
+Build the Docker image (from the repository root):
 
 ```bash
-# Assuming you are in the service directory
-docker build -t log-service:v1 .
+docker build -t log-service:v1 services/day-2/log-service-step-01
 ```
+
+*(PHP: `docker build -t log-service:v1-php services/day-2/log-service-php`)*
 
 **Crucial Step**: Load the image into the `k3d` cluster.
 
-Since `k3d` runs in Docker, it cannot see your local Docker daemon's images unless you move them.
+Since `k3d` runs in Docker, the cluster nodes cannot see your local Docker daemon's images unless you import them.
 
 ```bash
 k3d image import log-service:v1 -c day2
 ```
 
+*(PHP: `k3d image import log-service:v1-php -c day2`)*
+
 ---
 
-## 4. Create Kubernetes Manifests
+## 4. Inspect the Kubernetes Manifest
 
-Create a file `k8s/day-2/log-service.yaml`.
-
-It must contain:
-
-1. A **Deployment** named `log-service`.
-    * Replicas: 1
-    * Image: `log-service:v1`
-    * ImagePullPolicy: `IfNotPresent` (Important for local images!)
-2. A **Service** named `log-service`.
-    * Port: 8080
-
-<details>
-<summary>👉 Click for Solution (YAML)</summary>
+Read `k8s/day-2/log-service.yaml` before applying it. It contains two objects:
 
 ```yaml
 apiVersion: apps/v1
@@ -128,6 +118,8 @@ spec:
           env:
             - name: APP_VERSION
               value: "v1"
+            - name: LOG_LEVEL
+              value: "info"
 ---
 apiVersion: v1
 kind: Service
@@ -144,7 +136,12 @@ spec:
       port: 8080
       targetPort: 8080
 ```
-</details>
+
+Things to notice:
+
+* `image: log-service:v1` with `imagePullPolicy: IfNotPresent`: Kubernetes uses the image we imported instead of trying to download it (important for local images!).
+* The Service selects Pods by the label `app: log-service`.
+* `type: LoadBalancer` on port 8080: with the port mapping from Step 0, this is reachable at `http://localhost:8080`.
 
 ---
 
@@ -155,6 +152,8 @@ Apply the manifest:
 ```bash
 kubectl apply -f k8s/day-2/log-service.yaml
 ```
+
+*(PHP: `kubectl apply -f k8s/day-2/log-service-php.yaml`)*
 
 Verify it is running:
 

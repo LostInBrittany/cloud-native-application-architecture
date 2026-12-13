@@ -16,7 +16,8 @@ spec:
     spec:
       containers:
       - name: memory-grabber
-        image: ghcr.io/clevercloud/test-pod-memory-grabber:latest
+        image: memory-grabber:latest
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8080
         resources:
@@ -24,5 +25,5 @@ spec:
             cpu: 25m
             memory: 50Mi
           limits:
-            cpu: 50m
+            cpu: 500m
             memory: 100Mi

@@ -8,6 +8,7 @@ busybox:1.37
 traefik/whoami:v1.11.0
 curlimages/curl:8.24.0
 registry.k8s.io/kubectl:v1.37.3
+registry-1.docker.io/bitnami/redis@sha256:94663aefa4f26531c1f63dfe3d0ea175c45a6b70cd3d30323324a86d928532b0
 rancher/k3s:v1.37.3-k3s1
 ghcr.io/k3d-io/k3d-proxy:5.9.0
 ghcr.io/k3d-io/k3d-tools:5.9.0

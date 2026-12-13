@@ -43,6 +43,18 @@ app.get("/healthz", (req, res) => {
     }
 });
 
+// [NEW] Readiness state (independent from liveness)
+let isReady = true;
+
+// [NEW] Readiness probe endpoint: "can I take traffic right now?"
+app.get("/readyz", (req, res) => {
+    if (isReady) {
+        res.status(200).json({ status: "Ready" });
+    } else {
+        res.status(503).json({ status: "Not ready" });
+    }
+});
+
 // [NEW] Protected Admin Route (Requires API Key from Secret)
 app.get("/admin", (req, res) => {
     const authHeader = req.headers["x-api-key"];
@@ -71,6 +83,29 @@ app.post("/admin/break", (req, res) => {
     isHealthy = false;
     console.log("⚠️ Application sabotaged! /healthz will now return 500.");
     res.json({ message: "Application broken successfully. Good luck!" });
+});
+
+// [NEW] Admin endpoints to toggle readiness without restarting the container
+app.post("/admin/unready", (req, res) => {
+    const authHeader = req.headers["x-api-key"];
+    if (API_KEY && authHeader !== API_KEY) {
+        return res.status(401).json({ error: "Unauthorized. Missing or invalid X-API-KEY." });
+    }
+
+    isReady = false;
+    console.log("Application is now NOT ready. /readyz will return 503.");
+    res.json({ message: "Application marked as not ready." });
+});
+
+app.post("/admin/ready", (req, res) => {
+    const authHeader = req.headers["x-api-key"];
+    if (API_KEY && authHeader !== API_KEY) {
+        return res.status(401).json({ error: "Unauthorized. Missing or invalid X-API-KEY." });
+    }
+
+    isReady = true;
+    console.log("Application is ready again. /readyz will return 200.");
+    res.json({ message: "Application marked as ready." });
 });
 
 app.all("*", (req, res) => {
