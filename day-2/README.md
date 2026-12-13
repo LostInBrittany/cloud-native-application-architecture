@@ -9,8 +9,9 @@ At the end of this day, you should be able to:
 * Inspect and interact with running workloads using `kubectl`
 * Manage **configuration** and **secrets** outside container images
 * Understand and apply **resource requests and limits**
-* Use **health probes** to help Kubernetes manage application lifecycle
-* Understand how Kubernetes helps deal with **complexity**, and where tools like Helm fit
+* Update, break and **roll back** a Deployment (rollouts)
+* Use **health probes** (liveness and readiness) to help Kubernetes manage application lifecycle
+* (Optional) Understand how Kubernetes helps deal with **complexity**, and where tools like Helm fit
 * Reason about **scheduling constraints** (taints, tolerations, affinity)
 
 Day 2 is about treating Kubernetes not as a “container runner”, but as an **application platform**.
@@ -40,14 +41,14 @@ The focus is not memorization of YAML fields, but understanding:
 
 Before exploring scheduling, resource management, and affinities, we need a **multi-node Kubernetes cluster**.
 
-We will use **K3d** for this.
+We will use **k3d** for this (the same tool as Day 1): delete the Day 1 cluster and create a new one with three nodes.
 
-👉 [Go to Step 0: Multi-Node Setup (Kind vs K3d)](./step-00-multi-node-local-setup.md)
+👉 [Go to Step 0: From One Node to Three](./step-00-multi-node-local-setup.md)
 
 
 
-## 1. Build & Deploy Your Own Service
-👉 [Go to Step 1: Build Your Own Log Service](./step-01-build-log-service.md)
+## 1. Build & Deploy the Log Service
+👉 [Go to Step 1: Build and Deploy the Log Service](./step-01-build-log-service.md)
 
 ## 2. Pods, Deployments, and Services (Revisited)
 👉 [Go to Step 2: Pods, Deployments, and Services](./step-02-core-concepts.md)
@@ -86,7 +87,7 @@ We will use **K3d** for this.
 
 ---
 
-## 9. Dealing With Complexity – Why Tools Like Helm Exist
+## 9. Dealing With Complexity – Why Tools Like Helm Exist (Optional, for fast finishers)
 👉 [Go to Step 9: Helm – The Package Manager](./step-09-helm.md)
 
 ---

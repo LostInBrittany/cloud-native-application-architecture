@@ -8,7 +8,7 @@ At the end of this day, you should be able to:
 * Identify the **core architectural constraints** of cloud native systems
 * Distinguish cloud native applications from “containerized legacy” systems
 * Understand the role of containers and **immutability**
-* Set up and validate a **local Kubernetes cluster** using `kind`
+* Set up and validate a **local Kubernetes cluster** using `k3d`
 * Deploy and run a **first containerized service**, locally and in Kubernetes
 
 Day 1 is about **foundations**.
@@ -66,7 +66,7 @@ Topics discussed:
   * a response to scale, change, and failure
   * a set of constraints that shape system design
 
-We revisit the CNCF definition with a **2025 perspective**, focusing on intent rather than tooling.
+We revisit the CNCF definition with a **2026 perspective**, focusing on intent rather than tooling.
 
 ---
 

@@ -16,7 +16,8 @@ spec:
     spec:
       containers:
       - name: prime-numbers
-        image: ghcr.io/clevercloud/test-pod-prime-numbers:latest
+        image: prime-numbers:latest
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8080
         resources:

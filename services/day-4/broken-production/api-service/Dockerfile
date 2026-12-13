@@ -1,4 +1,4 @@
-FROM node:24-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 
@@ -6,14 +6,13 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies
-RUN npm install --production
+RUN npm ci --omit=dev
 
 # Copy application code
 COPY server.js ./
 
-# Run as non-root user
-USER node
-
 EXPOSE 3000
+
+USER node
 
 CMD ["node", "server.js"]

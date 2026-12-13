@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo-service
+  labels:
+    app: echo-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: echo-service
+  template:
+    metadata:
+      labels:
+        app: echo-service
+    spec:
+      containers:
+        - name: echo-service
+          image: echo-service-with-delay:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: APP_NAME
+              value: "echo-service"
+            - name: APP_VERSION
+              value: "echo-service-with-delay"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-service
+  labels:
+    app: echo-service
+spec:
+  type: ClusterIP
+  selector:
+    app: echo-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: log-service
+  labels:
+    app: log-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: log-service
+  template:
+    metadata:
+      labels:
+        app: log-service
+    spec:
+      containers:
+        - name: log-service
+          image: log-service-with-service-dependencies:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: APP_VERSION
+              value: "log-service-with-service-dependencies"
+            - name: LOG_LEVEL
+              value: "info"
+            - name: DEPENDENCY_URL
+              value: "http://echo-service:8080/info"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: log-service
+  labels:
+    app: log-service
+spec:
+  type: ClusterIP
+  selector:
+    app: log-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080

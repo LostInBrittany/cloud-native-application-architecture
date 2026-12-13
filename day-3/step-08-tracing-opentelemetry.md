@@ -25,12 +25,12 @@ This is what distributed tracing solves.
 
 ### Why This Matters
 
-In Step 4, we manually passed correlation headers between services. That approach:
-- Required modifying every service
+In Step 3 we passed the correlation ID by hand: every service had to read `X-Request-ID`, keep it, and copy it into every outgoing call. That approach:
+- Required modifying every service (and every HTTP call inside it)
 - Only gave us correlation, not detailed timing
-- Didn't capture infrastructure operations (DNS, TCP connections, etc.)
+- Was a convention of our own: no library or backend understands `X-Request-ID`
 
-**OpenTelemetry (OTel)** does all of this **automatically** with zero code changes to your business logic.
+The W3C **`traceparent`** header is the standard replacement for that manual `X-Request-ID`. **OpenTelemetry (OTel)** reads and writes it **automatically**, and records the timing of every hop, with zero changes to your business logic.
 
 ## 2. Deploying Tempo (The Store)
 
@@ -38,279 +38,199 @@ Tempo is Grafana's high-volume, cost-effective trace backend.
 
 ### Task 2.1: Install Tempo
 
+Tempo has to accept spans from our services over OTLP. gRPC (port `4317`) and HTTP (port `4318`) listen on all interfaces, so pods in other namespaces can reach them. `k8s/day-3/tempo-values.yaml`:
+
+```yaml
+# Tempo single binary, with the OTLP receivers listening on all interfaces
+# so that the services in other namespaces can send spans to it.
+tempo:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+```
+
 ```bash
-helm upgrade --install tempo grafana/tempo \
+helm upgrade --install tempo grafana-community/tempo \
+  --version 3.2.2 \
   --namespace monitoring \
-  --set tempo.receiver.otlp.protocols.grpc.endpoint="0.0.0.0:4317" \
-  --set tempo.receiver.otlp.protocols.http.endpoint="0.0.0.0:4318"
+  --values k8s/day-3/tempo-values.yaml
+
+kubectl get pods -n monitoring -l app.kubernetes.io/name=tempo
 ```
 
-## 3. Instrumenting Services with OpenTelemetry
+Pinned chart: `grafana-community/tempo` `3.2.2` (Tempo 3.1.2). The repository `grafana-community` was added in step 6.
 
-We will use the **OpenTelemetry Node.js SDK** to auto-instrument our apps. This captures HTTP requests automatically!
+## 3. Zero-Code Instrumentation
 
-The beauty of OpenTelemetry's auto-instrumentation is that it:
-- Wraps HTTP client libraries (like `fetch`, `axios`) to inject trace headers
-- Wraps HTTP server libraries (like Express) to extract trace headers
-- Records timing information for all operations
-- Sends traces to your backend (Tempo) automatically
+OpenTelemetry for Node.js can instrument an application **without touching its code**. A package called `@opentelemetry/auto-instrumentations-node` ships a `register` module. When Node.js loads it *before* your application (`node --import ...`), it patches the libraries your code uses (HTTP, `fetch`, Express, DNS, ...), starts the OTel SDK, and exports the spans to a backend.
 
-### Task 3.1: Create `log-service-with-otel`
+The whole configuration is done with **environment variables** (`OTEL_*`): the service name, where to send the data, which exporters to enable. This is a deliberate choice:
+- The SDK packages and their APIs change often, and have been through several major versions. A hand-written `instrumentation.js` that builds a `NodeSDK` breaks when they rename classes (`Resource`, `SEMRESATTRS_*`, ...).
+- The `OTEL_*` variables are part of the OpenTelemetry **specification**: they stay the same across SDK versions and across languages.
+- Configuration lives in the Kubernetes manifest, where you already manage everything else.
 
-1.  Copy the service (we build upon our Metrics version to achieve the Holy Grail: Logs + Metrics + Traces):
-    ```bash
-    cp -r services/day-3/log-service-with-metrics services/day-3/log-service-with-otel
-    cd services/day-3/log-service-with-otel
+### Task 3.1: The services
+
+`services/day-3/log-service-with-otel` and `services/day-3/echo-service-with-otel` are already in the repository (they are the metrics versions plus OTel). There is nothing to copy and no `instrumentation.js` to write. What changed compared with the metrics versions:
+
+1.  **Two dependencies** in `package.json`, pinned to exact versions: `@opentelemetry/api` (`1.10.0`) and `@opentelemetry/auto-instrumentations-node` (`0.84.1`).
+2.  **The start command** loads the register module before the app. The Dockerfile:
+
+    ```dockerfile
+    FROM node:26-alpine
+
+    WORKDIR /app
+
+    # Install deps
+    COPY package*.json ./
+    RUN npm ci --omit=dev
+
+    # Copy source
+    COPY server.js ./
+
+    ENV PORT=8080
+    # These services are ES modules: without this loader hook, OpenTelemetry cannot patch
+    # Express and we lose the route and middleware spans (HTTP and fetch spans still work).
+    ENV NODE_OPTIONS="--experimental-loader=@opentelemetry/instrumentation/hook.mjs"
+    EXPOSE 8080
+
+    USER node
+
+    CMD ["node", "--import", "@opentelemetry/auto-instrumentations-node/register", "server.js"]
     ```
 
-2.  Install OpenTelemetry dependencies:
-    ```bash
-    npm install \
-      @opentelemetry/sdk-node \
-      @opentelemetry/auto-instrumentations-node \
-      @opentelemetry/exporter-trace-otlp-grpc \
-      @opentelemetry/resources \
-      @opentelemetry/semantic-conventions \
-      @opentelemetry/core
-    ```
-
-3.  Create `instrumentation.js` (The Magic):
+    - `CMD ["node", "--import", "@opentelemetry/auto-instrumentations-node/register", "server.js"]` is the zero-code part. `--import` preloads a module before `server.js`.
+    - Our services are ES modules (`import express from "express"`). For those, OTel needs one more hook to be able to patch Express; that is the `NODE_OPTIONS` line. Without it you still get the HTTP and `fetch` spans, but not the Express route spans. (It prints an `ExperimentalWarning` at startup; that is expected. Node.js marks `--experimental-loader` as experimental and may remove it one day, but upstream OpenTelemetry still documents it for ES modules, and its replacement `module.register()` is itself deprecated on Node 26 (DEP0205). So the course keeps the flag for now.)
+3.  **One line in the logs**: the `trace_id` of the active span is added to every JSON log line, so that a log line can be linked to its trace:
 
     ```javascript
-    /* instrumentation.js */
-    import { NodeSDK } from '@opentelemetry/sdk-node';
-    import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
-    import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-grpc';
-    import { Resource } from '@opentelemetry/resources';
-    import { SEMRESATTRS_SERVICE_NAME } from '@opentelemetry/semantic-conventions';
-    import { W3CTraceContextPropagator } from '@opentelemetry/core';
-    import { CompositePropagator } from '@opentelemetry/core';
-
-    const sdk = new NodeSDK({
-        resource: new Resource({
-            [SEMRESATTRS_SERVICE_NAME]: process.env.OTEL_SERVICE_NAME || 'unknown-service',
-        }),
-        traceExporter: new OTLPTraceExporter({
-            url: process.env.OTEL_EXPORTER_OTLP_ENDPOINT || 'http://localhost:4317',
-        }),
-        textMapPropagator: new CompositePropagator({
-            propagators: [new W3CTraceContextPropagator()],
-        }),
-        instrumentations: [getNodeAutoInstrumentations({
-            // Enable all default instrumentations
-            '@opentelemetry/instrumentation-fs': {
-                enabled: false, // Disable noisy filesystem instrumentation
-            },
-        })],
-    });
-
-    sdk.start();
-    console.log('✨ OpenTelemetry Auto-Instrumentation started');
-
-    // Graceful shutdown
-    process.on('SIGTERM', () => {
-        sdk.shutdown()
-            .then(() => console.log('Tracing terminated'))
-            .catch((error) => console.log('Error terminating tracing', error))
-            .finally(() => process.exit(0));
-    });
+    import { trace } from "@opentelemetry/api";
+    // ...
+    trace_id: trace.getActiveSpan()?.spanContext().traceId,
     ```
 
-    **What each part does:**
-    - **Resource**: Identifies the service with semantic attributes (service name)
-    - **OTLPTraceExporter**: Sends traces to Tempo using gRPC
-    - **W3CTraceContextPropagator**: Ensures `traceparent` headers are properly injected/extracted
-    - **getNodeAutoInstrumentations()**: Automatically instruments HTTP, Express, fetch, DNS, and more
-    - **fs instrumentation disabled**: Prevents noisy file system spans from cluttering traces
-    - **Graceful shutdown**: Ensures all traces are flushed before the process exits
+    `@opentelemetry/api` is the small, stable API package: it only reads the span that the auto-instrumentation has created. Outside a request, or if OTel is disabled, `getActiveSpan()` returns `undefined` and the field is simply left out.
 
-4.  Modify `package.json` to run instrumentation **before** your app starts:
-    ```json
-    {
-      "scripts": {
-        "start": "node --import ./instrumentation.js server.js"
-      }
-    }
-    ```
+At startup you may also see a `MetadataLookupWarning`: the OTel resource detectors try to reach a cloud metadata server that does not exist on your laptop. It is harmless.
 
-    **Important**: The `--import` flag (Node.js 20.6+) loads the instrumentation before any other modules. This is critical for auto-instrumentation to work.
-
-    For Node.js < 20.6, use: `"start": "node -r ./instrumentation.js server.js"`
-
-5.  **No changes to your application code are needed!**
-
-    Your existing code using `fetch()` will automatically be instrumented:
-    ```javascript
-    // This code doesn't change, but OTel instruments it automatically
-    const response = await fetch(DEPENDENCY_URL);
-    ```
-
-6.  Build and Import:
-    ```bash
-    docker build -t log-service-with-otel:latest services/day-3/log-service-with-otel
-    k3d image import log-service-with-otel:latest -c day3
-    ```
-
-### Task 3.2: Create `echo-service-with-otel`
-
-Repeat the same process for `echo-service`!
-
-1.  Copy `services/day-3/echo-service-with-metrics` to `services/day-3/echo-service-with-otel`.
-2.  Install the same OpenTelemetry dependencies.
-3.  Add the **exact same** `instrumentation.js` file.
-4.  Update `package.json` with the `--import` flag.
-5.  Build and import:
-    ```bash
-    docker build -t echo-service-with-otel:latest services/day-3/echo-service-with-otel
-    k3d image import echo-service-with-otel:latest -c day3
-    ```
-
-**Note**: Both services use identical instrumentation configuration. The only difference is the `OTEL_SERVICE_NAME` environment variable we'll set in the Kubernetes manifests.
-
-## 4. Deploying OTel Services
-
-We need to create new manifests that point to our new images and configure the OTel exporter.
-
-### Task 4.1: Log Service Manifest
-
-Create `k8s/day-3/log-service-with-otel.yaml` (Clone `log-service-with-metrics.yaml`).
-1.  **Update Image**: `log-service-with-otel:latest`.
-2.  **Add Environment Variables**:
-    *   `OTEL_SERVICE_NAME`: `log-service`
-    *   `OTEL_EXPORTER_OTLP_ENDPOINT`: `http://tempo.monitoring.svc.cluster.local:4317`
-
-```yaml
-# Snippet
-    env:
-      - name: OTEL_SERVICE_NAME
-        value: "log-service"
-      - name: OTEL_EXPORTER_OTLP_ENDPOINT
-        value: "http://tempo.monitoring.svc.cluster.local:4317"
-```
-
-### Task 4.2: Echo Service Manifest
-
-Create `k8s/day-3/echo-service-with-otel.yaml` (Clone `echo-service-with-metrics.yaml`).
-1.  **Update Image**: `echo-service-with-otel:latest`.
-2.  **Add Environment Variables**:
-    *   `OTEL_SERVICE_NAME`: `echo-service`
-    *   `OTEL_EXPORTER_OTLP_ENDPOINT`: `http://tempo.monitoring.svc.cluster.local:4317`
-
-```yaml
-# Snippet
-    env:
-      - name: OTEL_SERVICE_NAME
-        value: "echo-service"
-      - name: OTEL_EXPORTER_OTLP_ENDPOINT
-        value: "http://tempo.monitoring.svc.cluster.local:4317"
-```
-
-### Task 4.3: Apply
+Build and import both images:
 
 ```bash
-kubectl apply -f k8s/day-3/log-service-with-otel.yaml
-kubectl apply -f k8s/day-3/echo-service-with-otel.yaml
+docker build -t log-service-with-otel:latest services/day-3/log-service-with-otel
+docker build -t echo-service-with-otel:latest services/day-3/echo-service-with-otel
+k3d image import log-service-with-otel:latest echo-service-with-otel:latest -c day3
+```
+
+(`scripts/build-all.sh` and `scripts/import-day.sh 3 day3` already did this for you in step 1.)
+
+## 4. Deploying the OTel Services
+
+The manifests `k8s/day-3/log-service-with-otel.yaml` and `k8s/day-3/echo-service-with-otel.yaml` are the metrics manifests with the new image and the OTel variables. Compare with `diff k8s/day-3/log-service-with-metrics.yaml k8s/day-3/log-service-with-otel.yaml`. The `env` entries added to `log-service`:
+
+```yaml
+            - name: OTEL_SERVICE_NAME
+              value: "log-service"
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://tempo.monitoring.svc.cluster.local:4317"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "grpc"
+            - name: OTEL_TRACES_EXPORTER
+              value: "otlp"
+            - name: OTEL_METRICS_EXPORTER
+              value: "none"
+            - name: OTEL_LOGS_EXPORTER
+              value: "none"
+            - name: OTEL_NODE_DISABLED_INSTRUMENTATIONS
+              value: "fs"
+```
+
+(`echo-service` has the same block, with `OTEL_SERVICE_NAME` set to `echo-service`.)
+
+| Variable | Value | Why |
+|----------|-------|-----|
+| `OTEL_SERVICE_NAME` | `log-service` / `echo-service` | The name shown in Tempo. We use the Deployment name. |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | `http://tempo.monitoring.svc.cluster.local:4317` | Tempo's OTLP receiver, in the `monitoring` namespace. |
+| `OTEL_EXPORTER_OTLP_PROTOCOL` | `grpc` | Port `4317` speaks OTLP over gRPC (`4318` is HTTP). |
+| `OTEL_TRACES_EXPORTER` | `otlp` | Send traces to the OTLP endpoint. |
+| `OTEL_METRICS_EXPORTER` | `none` | Metrics already go to Prometheus (step 7). |
+| `OTEL_LOGS_EXPORTER` | `none` | Logs already go to Loki through Fluent Bit (step 6). |
+| `OTEL_NODE_DISABLED_INSTRUMENTATIONS` | `fs` | No noisy file-system spans. |
+
+Apply them (the images use `:latest` with `IfNotPresent`, so restart the Deployments if they were running an older image):
+
+```bash
+kubectl apply -f k8s/day-3/log-service-with-otel.yaml -f k8s/day-3/echo-service-with-otel.yaml
+kubectl rollout restart deployment/log-service deployment/echo-service
+kubectl rollout status deployment/log-service
+kubectl rollout status deployment/echo-service
 ```
 
 ## 5. Visualizing in Grafana
 
-### Task 5.1: Add Tempo as a Data Source
+### Task 5.1: Check the Tempo Data Source
 
-1.  **Add Data Source**:
-    *   Go to Grafana -> Configuration -> Data Sources -> Add data source
-    *   Type: **Tempo**
-    *   URL: `http://tempo.monitoring.svc.cluster.local:3200`
-    *   Save & Test.
+Tempo was provisioned in `grafana-values.yaml` (step 6), with the fixed UID `tempo`. Open **Connections** → **Data sources** → **Tempo** and click **Save & test**: you should see "Data source is working".
 
 ### Task 5.2: Generate Traffic and Explore
 
-2.  **Generate some requests**:
+1.  **Generate some requests**:
     ```bash
-    # Generate a few requests to create traces
-    for i in {1..5}; do curl localhost:8080/logs; sleep 1; done
+    for i in {1..5}; do curl localhost:8080/log; sleep 1; done
     ```
 
-3.  **Explore traces in Grafana**:
-    *   Go to Explore -> Select **Tempo** data source
-    *   Search by:
-        - **Service Name**: `log-service`
-        - Or **Trace ID** if you have one from logs
+2.  **Check that Tempo receives spans** (without Grafana):
+    ```bash
+    kubectl port-forward -n monitoring svc/tempo 3200:3200 &
+    curl -s "http://localhost:3200/api/search?limit=5"
+    curl -s "http://localhost:3200/api/search/tag/service.name/values"
+    kill %1
+    ```
+    The first call lists recent traces (`traceID`, `rootServiceName`, `durationMs`). The second must contain both `log-service` and `echo-service`. If the list is empty, wait about 15 seconds after the requests and retry; if it stays empty, check `kubectl logs deploy/log-service` for OpenTelemetry errors and that `OTEL_EXPORTER_OTLP_ENDPOINT` points to `tempo.monitoring.svc.cluster.local:4317`.
+
+3.  **Explore traces in Grafana** ([http://localhost:8080/grafana](http://localhost:8080/grafana)):
+    *   Go to **Explore** and select the **Tempo** data source
+    *   Use the **Search** query type, with **Service Name** `log-service`
     *   Click on a trace to open it
 
-### Task 5.3: Understanding the Waterfall View
+### Task 5.3: Reading the Waterfall
 
-When you open a trace, you should see something like this:
+Open a trace. You will see spans from **both** services in one trace. The shape is roughly:
 
 ```
-log-service: GET                                    [████████████████████] 125.73ms
-  └─ GET                                            [██]                  9.41ms
-      ├─ tcp.connect                                [█]                   2.52ms
-      ├─ dns.lookup                                 [█]                   1.61ms
-      └─ echo-service: GET                          [█]                   2.54ms
-  log-service: GET                                  [█]                   3.63ms
-      └─ echo-service: GET                          [█]                   1.65ms
+log-service: GET *                       (HTTP server span)
+  ├─ middleware / request handler - *    (Express spans)
+  └─ GET                                 (fetch: the call to echo-service)
+      └─ echo-service: GET /info         (HTTP server span, same trace id)
+          └─ request handler - /info     (Express route span)
 ```
 
-**What you're seeing:**
+*Illustrative: the exact spans and their durations depend on your machine and on the library versions.* Look for:
 
-1. **Parent Span**: `log-service: GET` (125.73ms)
-   - The top-level request to log-service
-
-2. **HTTP Client Span**: `GET` (9.41ms)
-   - The outgoing HTTP request from log-service to echo-service
-   - Notice the nested infrastructure operations:
-
-3. **Infrastructure Spans**:
-   - `tcp.connect` (2.52ms) - Time to establish TCP connection
-   - `dns.lookup` (1.61ms) - Time to resolve `echo-service` via Kubernetes DNS
-   - These are captured automatically by OpenTelemetry!
-
-4. **Downstream Service Span**: `echo-service: GET` (2.54ms)
-   - The actual request handling in echo-service
-   - Notice it's **nested under the client span** - this proves context propagation worked!
-
-### Key Observations
-
-**Trace Metadata:**
-- **Trace ID**: Unique identifier shared across all spans
-- **Duration**: 125.73ms total
-- **Services**: 2 (log-service AND echo-service)
-- **Spans**: 7 total
-
-**What This Tells You:**
-
-1. **Request Flow**: You can see exactly how the request traveled through your system
-2. **Performance Breakdown**:
-   - Total time: 125.73ms
-   - Actual work in echo-service: 2.54ms
-   - Network overhead: ~9.41ms
-   - Most time is likely spent elsewhere (application logic, retry waits, etc.)
-3. **Service Dependencies**: Clear visualization that log-service depends on echo-service
-4. **Infrastructure Visibility**: DNS and TCP operations are visible (often overlooked!)
+1.  **One trace id, two services**: the `echo-service` span is a **child** of the `log-service` client span. That is context propagation (`traceparent`) at work.
+2.  **Express spans**: the route (`request handler - /info`) and the middleware chain of each service.
+3.  **Retries**: `echo-service` fails 50% of its requests on purpose (the chaos monkey). When `log-service` retries (step 4), you see several `GET` client spans inside the same trace.
+4.  **Errors**: a failed call is marked with an error status in the span.
 
 ### Task 5.4: Experiment
 
-Try these experiments to understand tracing better:
+1.  **Simulate a slow dependency**: set `SIMULATE_DELAY_MS` on echo-service (this restarts its pod):
+    ```bash
+    kubectl set env deployment/echo-service SIMULATE_DELAY_MS=2000
+    ```
+    Generate requests and observe how the waterfall changes: the delay appears in the `echo-service` span, and the `log-service` span is as long as the sum.
+    Put it back with `kubectl set env deployment/echo-service SIMULATE_DELAY_MS=0`.
 
-1. **Simulate a slow dependency**:
-   ```bash
-   # Scale echo-service to add artificial delay
-   kubectl set env deployment/echo-service SIMULATE_DELAY_MS=2000
-   ```
-   Generate requests and observe how the waterfall changes. You'll see the delay in the `echo-service` span.
+2.  **Look at failures**: the chaos monkey makes some `echo-service` calls fail. In Tempo, search with **Status** = `error` and open one.
 
-2. **Simulate a failure**:
-   ```bash
-   # Make echo-service fail 50% of requests (it has chaos built-in)
-   # Check the traces for failed requests
-   ```
-   Failed requests will show up with error tags in the spans.
-
-3. **Scale log-service**:
-   ```bash
-   kubectl scale deployment/log-service --replicas=3
-   ```
-   Generate multiple requests and observe that different pods handle different requests, but tracing works across all instances.
+3.  **Scale log-service**:
+    ```bash
+    kubectl scale deployment/log-service --replicas=3
+    ```
+    Different pods handle different requests, and tracing works across all of them.
 
 ---
 
@@ -318,40 +238,28 @@ Try these experiments to understand tracing better:
 
 When log-service makes a request to echo-service, OpenTelemetry automatically:
 
-1. **In log-service** (outgoing request):
-   - Creates a new child span for the HTTP request
-   - Injects the `traceparent` header into the HTTP request
-   - The header looks like: `traceparent: 00-8320e84729a43429e7ab369a72ad0d79-129a46b88fd4fdf0-01`
-   - Format: `<version>-<trace-id>-<parent-span-id>-<trace-flags>`
+1.  **In log-service** (outgoing request):
+    - Creates a child span for the HTTP request
+    - Injects the `traceparent` header into the request, like `traceparent: 00-8320e84729a43429e7ab369a72ad0d79-129a46b88fd4fdf0-01`
+    - Format: `<version>-<trace-id>-<parent-span-id>-<trace-flags>`
 
-2. **Over the network**:
-   - The HTTP request carries the header across the network
-   - Kubernetes DNS, network policies, service mesh (if any) don't interfere
+2.  **In echo-service** (incoming request):
+    - Extracts the `traceparent` header
+    - Creates a span with the **same trace id**, and the received span id as parent
+    - All the work in echo-service is now part of the same trace
 
-3. **In echo-service** (incoming request):
-   - OTel extracts the `traceparent` header
-   - Creates a new span with the **same trace ID**
-   - Sets the parent span ID from the header
-   - All work in echo-service is now part of the same trace!
+You can see the proof in the logs. Both services write the same `trace_id` for one request:
 
-You can actually see this header being sent! Look at the debug logs we added in echo-service:
 ```bash
-kubectl logs -l app=echo-service | grep traceparent
+kubectl logs deploy/log-service --tail=5
+kubectl logs deploy/echo-service --tail=5
 ```
 
-You'll see:
-```json
-Headers: {
-  "traceparent": "00-8320e84729a43429e7ab369a72ad0d79-129a46b88fd4fdf0-01",
-  ...
-}
-```
+(The old debug line that printed all request headers is gone: the `trace_id` field replaces it.)
 
 ---
 
 ## 7. The Three Pillars in Action
-
-You now have all three pillars of observability working together:
 
 | Pillar | Tool | Purpose | Example Question |
 |--------|------|---------|-----------------|
@@ -359,11 +267,45 @@ You now have all three pillars of observability working together:
 | **Metrics** | Prometheus | How often? How much? | What's the request rate? Is memory increasing? |
 | **Traces** | Tempo | Where did time go? | Why is this request slow? |
 
-**Pro tip**: In Grafana, you can correlate between them:
-- Click on a trace span → See logs from that time period
-- See a metric spike → Search for traces during that time
-- See an error in logs → Find the trace ID and see the full request path
+## 8. The Correlation Demo: Logs to Traces and Back
 
+The three pillars are most useful when you can jump from one to another. Two settings in `k8s/day-3/grafana-values.yaml` (step 6) make this work, and both rely on the fixed data source UIDs:
+
+```yaml
+        jsonData:
+          # Logs -> traces: turn the trace_id field of our JSON logs into a link to Tempo.
+          # "$$" escapes "$" in Grafana provisioning files (a single "$" is an env var).
+          derivedFields:
+            - name: trace_id
+              matcherType: regex
+              matcherRegex: 'trace_id\W+(\w+)'
+              datasourceUid: tempo
+              url: '$${__value.raw}'
+```
+
+On the **Loki** data source: a *derived field* extracts the `trace_id` from every log line and turns it into a link to the data source with UID `tempo`.
+
+```yaml
+        jsonData:
+          # Traces -> logs: from a span, search the Loki lines that mention its trace id.
+          tracesToLogsV2:
+            datasourceUid: loki
+            customQuery: true
+            query: '{job="fluentbit"} |= "$${__trace.traceId}"'
+            spanStartTimeShift: '-5m'
+            spanEndTimeShift: '5m'
+```
+
+On the **Tempo** data source: `tracesToLogsV2` adds a *Logs for this span* button that runs a Loki query filtered on the trace id, in the data source with UID `loki`.
+
+Now try the round trip:
+
+1.  Generate traffic: `for i in {1..5}; do curl localhost:8080/log; sleep 1; done`
+2.  In **Explore**, pick **Loki** and run `{app="log-service"} |= "trace_id"`.
+3.  Expand a log line. The `trace_id` field has a **Tempo** link: click it. The trace opens in a split view, with the spans of both `log-service` and `echo-service`.
+4.  In the trace, click a span and use **Logs for this span** (or the logs icon at the top of the span). Loki opens with the log lines of **both services** for that request.
+
+That is the "Holy Grail" from step 5: an error in the logs leads to the full request path, and the request path leads back to the logs.
 
 ---
 

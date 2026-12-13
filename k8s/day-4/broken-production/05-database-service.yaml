@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: database-service
-  namespace: production
+  namespace: cloudmart
   labels:
     app: database-service
 spec:
@@ -26,10 +26,6 @@ spec:
               value: "8080"
             - name: CHAOS_FAILURE_RATE
               value: "0.5"
-            - name: OTEL_SERVICE_NAME
-              value: "database-service"
-            - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: "http://tempo.monitoring.svc.cluster.local:4317"
           livenessProbe:
             httpGet:
               path: /health
@@ -47,7 +43,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: database-service
-  namespace: production
+  namespace: cloudmart
 spec:
   type: ClusterIP
   selector:

@@ -20,7 +20,7 @@ We still keep the system simple: one service, one replica, no database.
 
 So far, you ran `echo-service` with `docker run`.
 
-Now we run it **inside Kubernetes**. The application does not change — only the execution environment changes.
+Now we run it **inside Kubernetes**. The application does not change – only the execution environment changes.
 
 Important mental model:
 
@@ -30,17 +30,17 @@ Important mental model:
 
 ---
 
-## Step 2.1 – Ensure the Image Is Available to `kind`
+## Step 2.1 – Ensure the Image Is Available to the Cluster
 
-When using `kind`, Kubernetes runs inside Docker.
+With `k3d`, Kubernetes runs inside Docker containers.
 Your cluster will **not automatically see images** you built locally unless you:
 
 * push them to a registry, or
-* load them into the cluster
+* import them into the cluster
 
-For Day 1, we use the simplest option: **load the image into kind**.
+For Day 1, we use the simplest option: **import the image into the cluster**.
 
-From the `services/echo-service` directory (or from repo root), make sure you have built the image:
+Make sure you built the image in Step 1 (from `services/day-1/echo-service`, or from the repo root):
 
 ```bash
 docker images | head
@@ -48,32 +48,89 @@ docker images | head
 
 You should see `echo-service:dev`.
 
-Load the image into `kind`:
+Import the image into the `day1` cluster:
 
 ```bash
-kind load docker-image echo-service:dev
+k3d image import echo-service:dev -c day1
 ```
 
-If you rebuilt the image after creating the cluster, re-run `kind load docker-image ...` (kind does not auto-sync local builds).
+If you rebuild an image after creating the cluster, you must do **two** things (k3d does not auto-sync local builds):
 
-✅ Checkpoint: this command completes without errors.
+```bash
+k3d image import echo-service:dev -c day1
+kubectl rollout restart deployment/echo-service
+```
+
+The manifest uses `imagePullPolicy: IfNotPresent`: a node that already has an image called `echo-service:dev` will not look for a newer one. Importing puts the new image on the node, and the rollout restart creates new Pods that start from it.
+
+✅ Checkpoint: the import command completes without errors.
 
 ---
 
-## Step 2.2 – Apply the Kubernetes Manifest
+## Step 2.2 – Inspect and Apply the Kubernetes Manifest
 
-We provide a Kubernetes manifest for Day 1.
+We provide a Kubernetes manifest for Day 1: `k8s/day-1/echo-service.yaml`. **Read it before applying it.** It contains two objects.
+
+The **Deployment** (desired state: which image, how many replicas, which configuration):
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo-service
+  labels:
+    app: echo-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: echo-service
+  template:
+    metadata:
+      labels:
+        app: echo-service
+    spec:
+      containers:
+        - name: echo-service
+          image: echo-service:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
+          env:
+            - name: APP_NAME
+              value: "echo-service"
+            - name: APP_VERSION
+              value: "dev"
+            - name: FEATURE_FLAG_X
+              value: "off"
+```
+
+The **Service** (a stable network entry point for the Pods selected by `app: echo-service`):
+
+```yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo-service
+  labels:
+    app: echo-service
+spec:
+  type: LoadBalancer
+  selector:
+    app: echo-service
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+```
+
+Note `type: LoadBalancer`. On a cloud provider this asks for a real load balancer. In `k3d`, k3s provides one for you, and it is connected to the `8080:8080@loadbalancer` mapping you chose when creating the cluster. We will use it in a moment.
 
 From the repository root:
 
 ```bash
 kubectl apply -f k8s/day-1/echo-service.yaml
 ```
-
-What this typically creates:
-
-* A **Deployment** for `echo-service`
-* A **Service** to expose it inside the cluster
 
 ---
 
@@ -121,18 +178,18 @@ kubectl get all -l app=echo-service
 
 ## Step 2.4 – Access the Service
 
-Inside Kubernetes, services are reachable **inside the cluster network**.
-To access it from your laptop, we use **port-forwarding** (simple and reliable for local learning).
+Inside Kubernetes, Pods and Services are reachable **inside the cluster network**.
+To reach one from your laptop, you need to expose it. Because `echo-service` is a `LoadBalancer` Service and the cluster was created with `-p "8080:8080@loadbalancer"`, it is already available on your machine.
 
-Run:
+Check the Service:
 
 ```bash
-kubectl port-forward service/echo-service 8080:8080
+kubectl get service echo-service
 ```
 
-Keep that terminal open.
+`EXTERNAL-IP` shows an address (not `<pending>`) once k3s has set up the load balancer. This can take a few seconds.
 
-Now test from another terminal:
+Now test:
 
 ```bash
 curl http://localhost:8080/healthz
@@ -143,9 +200,13 @@ curl -X POST http://localhost:8080/echo \
   -d '{"hello":"kubernetes"}'
 ```
 
+The path of a request is: your laptop (`localhost:8080`) → the k3d load balancer container → the Service → the Pod.
+
+> **Aside – `kubectl port-forward` also exists.** It tunnels your terminal to **one** Pod or Service (`kubectl port-forward service/echo-service 8081:8080`). It is handy for quick debugging, but it pins to a single Pod and stops when that Pod dies, so we do not use it in this course.
+
 ### What to observe
 
-Run `/info` multiple times.
+Run `/info`.
 
 You should see:
 
@@ -156,7 +217,7 @@ This is your first “distributed system feeling”:
 
 > You are no longer interacting with “your machine”, but with a managed runtime.
 
-✅ Checkpoint: you can call `/info` and `/echo` through port-forward.
+✅ Checkpoint: you can call `/info` and `/echo` through `localhost:8080`.
 
 ---
 
@@ -227,14 +288,12 @@ What you should see:
 * the old Pod disappears
 * a new Pod is created automatically
 
-Now re-run `/info` (your port-forward may need to be restarted if the Pod changed).
+Now re-run `/info`: the hostname is different, and the request still succeeded.
 
 This demonstrates the most important Kubernetes idea:
 
 > You manage **desired state**.
 > Kubernetes manages **actual state**.
-
-If port-forward stops responding after the Pod was recreated, stop it and run the command again.
 
 ✅ Checkpoint: you successfully deleted a Pod and Kubernetes recreated it.
 
@@ -253,10 +312,10 @@ If port-forward stops responding after the Pod was recreated, stop it and run th
   * you retrieve them with `kubectl logs`
 * **Images are immutable**
 
-  * if you change code, you must rebuild the image and reload it into kind
+  * if you change code, you must rebuild the image and import it into the cluster and restart the Deployment
 
 If this feels uncomfortable, that’s expected.
-Cloud native systems are opinionated — and they force better habits.
+Cloud native systems are opinionated – and they force better habits.
 
 ---
 
@@ -267,7 +326,7 @@ Before moving on, make sure you can explain:
 * Why Kubernetes needs a **Deployment** (not just “run a container”)
 * Why a **Service** exists (stable networking)
 * What happens when a Pod is deleted
-* Why `kind load docker-image` is needed in a local cluster workflow
+* Why `k3d image import` is needed in a local cluster workflow
 
 ---
 
@@ -318,20 +377,11 @@ You should see:
 
 #### Step A.2 – Call the Service Repeatedly
 
-If your port-forward is still running, reuse it.
-Otherwise:
+Wait until all 3 Pods are `Running`, then call `/info` ten times through the load balancer:
 
 ```bash
-kubectl port-forward service/echo-service 8080:8080
+for i in $(seq 10); do curl -s localhost:8080/info; echo; done
 ```
-
-Now call `/info` several times:
-
-```bash
-curl http://localhost:8080/info
-```
-
-Repeat the command multiple times.
 
 #### What to Observe
 
@@ -344,6 +394,23 @@ You should notice:
 
 * different hostnames across requests
 * the service responding from **different Pods**
+
+(Each request is a new connection, so the Service spreads them over the Pods. The distribution is not a strict round-robin, so a Pod may answer twice in a row.)
+
+To see only the hostnames:
+
+```bash
+for i in $(seq 10); do curl -s localhost:8080/info | grep -o '"hostname":"[^"]*"'; done
+```
+
+You can also run the same test **from inside the cluster**, with a temporary Pod that calls the Service by its DNS name:
+
+```bash
+kubectl run curl --rm -it --image=curlimages/curl:8.24.0 --restart=Never -- \
+  sh -c 'sleep 3; for i in $(seq 10); do curl -s echo-service:8080/info; echo; done'
+```
+
+(The `sleep 3` gives `kubectl` time to attach to the Pod before the output starts.)
 
 This is your first concrete experience of **horizontal scaling**.
 
@@ -383,16 +450,24 @@ Look at:
 * the selector
 * the list of endpoints
 
-Then list endpoints directly:
+Then list the EndpointSlices of the Service (the object that tracks which Pods are behind it):
 
 ```bash
-kubectl get endpoints echo-service
+kubectl get endpointslices -l kubernetes.io/service-name=echo-service
+```
+
+Show the details, including one address per Pod:
+
+```bash
+kubectl get endpointslices -l kubernetes.io/service-name=echo-service -o yaml
 ```
 
 You should see:
 
 * multiple IP addresses
 * one per Pod
+
+> The older `Endpoints` API (`kubectl get endpoints`) is deprecated. EndpointSlices replace it.
 
 ---
 
@@ -419,18 +494,20 @@ There is:
 In one terminal, follow logs:
 
 ```bash
-kubectl logs -f deployment/echo-service
+kubectl logs -f -l app=echo-service --prefix
 ```
 
 In another terminal, repeatedly call:
 
 ```bash
-curl http://localhost:8080/info
+for i in $(seq 20); do curl -s localhost:8080/info > /dev/null; sleep 0.5; done
 ```
 
 Watch how:
 
 * requests appear in logs from different Pods
+
+(`kubectl logs -f deployment/echo-service` would follow only one Pod, hence the label selector. `--prefix` shows which Pod wrote each line.)
 
 ---
 
@@ -444,29 +521,26 @@ Demonstrate resilience **without special tooling**.
 
 #### Step C.1 – Delete a Pod While Making Requests
 
-In one terminal:
+Make sure you still have 3 replicas (Optional Step A). In one terminal, keep sending requests and print only the HTTP status code:
+
+```bash
+for i in $(seq 60); do curl -s -o /dev/null -w "%{http_code}\n" localhost:8080/info; sleep 0.5; done
+```
+
+In another terminal, list the Pods and delete one:
 
 ```bash
 kubectl get pods
-```
-
-Pick one Pod and delete it:
-
-```bash
 kubectl delete pod <pod-name>
-```
-
-At the same time, continue calling:
-
-```bash
-curl http://localhost:8080/info
 ```
 
 #### What to Observe
 
-* Requests continue to succeed
+* Requests continue to succeed (`200`)
 * A new Pod is created automatically
-* The Service keeps routing traffic
+* The Service stops routing to the deleted Pod and keeps routing to the others
+
+(With only one replica, you would see a short gap while the replacement starts. That is the argument for running several replicas.)
 
 This demonstrates:
 

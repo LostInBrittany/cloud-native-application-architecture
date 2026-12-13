@@ -16,7 +16,7 @@
 ## Concept
 
 Kubernetes schedules Pods based on **resource specifications**.
-If you don't specify them, Kubernetes treats your pod as "Best Effort" — it gets whatever is left over, and is the first to be killed when things get tight.
+If you don't specify them, Kubernetes treats your pod as "Best Effort" – it gets whatever is left over, and is the first to be killed when things get tight.
 
 Two key concepts:
 
@@ -40,7 +40,11 @@ We have a service that calculates prime numbers in an infinite loop. It wants to
 
 Deploy it with a strict limit (200 millicores):
 
+First build the image and import it into the cluster (the manifest uses the local image `prime-numbers:latest`; `scripts/import-day.sh 2 day2` from Step 0 imports it too):
+
 ```bash
+docker build -t prime-numbers:latest services/day-2/prime_numbers
+k3d image import prime-numbers:latest -c day2
 kubectl apply -f k8s/day-2/prime-numbers.yaml
 ```
 
@@ -90,9 +94,13 @@ You cannot "slow down" memory usage. If a process needs RAM and hits its limit, 
 
 We have a service `memory-grabber` that allocates RAM in a loop.
 
-Deploy it with a small limit (50Mi):
+Deploy it with a small limit (100Mi):
+
+Same pattern: build, import, apply.
 
 ```bash
+docker build -t memory-grabber:latest services/day-2/memory_grabber
+k3d image import memory-grabber:latest -c day2
 kubectl apply -f k8s/day-2/memory-grabber.yaml
 ```
 
@@ -103,13 +111,44 @@ kubectl get pods -w
 ```
 
 **Observation**:
-You will see the Pod status change from `Running` to `OOMKilled`, then `CrashLoopBackOff` as it restarts and dies again.
+Be patient: **wait about 1 minute** (the allocation takes a little while to reach the limit). You will see the Pod status change from `Running` to `OOMKilled`, then `CrashLoopBackOff` as it restarts and dies again. Confirm the reason:
+
+```bash
+kubectl describe pod -l app=memory-stress-test
+```
+
+Look for `Last State: Terminated`, `Reason: OOMKilled`, `Exit Code: 137` in the output.
 
 ### Why?
 
-The container tried to allocate more than `50Mi`. Kubernetes (via cgroups) said "NO", and the kernel terminated the process.
+The container tried to allocate more than `100Mi`. Kubernetes (via cgroups) said "NO", and the kernel terminated the process.
 
 This is a **good thing**: it protects the *Node* and other *Pods* from a memory leak taking down the whole server.
+
+---
+
+## 3. Quality of Service (QoS) Classes
+
+Based on requests and limits, Kubernetes puts every Pod in one of three classes. When a node runs out of memory, the class decides who is evicted first:
+
+| Class | Rule | Evicted |
+|---|---|---|
+| `Guaranteed` | every container has requests **equal** to limits (CPU and memory) | last |
+| `Burstable` | at least one request or limit is set, but not `Guaranteed` | in the middle |
+| `BestEffort` | no requests and no limits at all | first |
+
+Check the class of each Pod:
+
+```bash
+kubectl get pod -l app=cpu-stress-test -o jsonpath='{.items[0].status.qosClass}'
+kubectl get pod -l app=log-service -o jsonpath='{.items[0].status.qosClass}'
+```
+
+`cpu-stress-test` has requests lower than its limits, so it is `Burstable`. Our `log-service` declares nothing, so it is `BestEffort`: the first to go on a crowded node. (We will leave it that way in this course to keep the manifests short. Do not do it in production.)
+
+### A debate: requests without CPU limits
+
+A common (and contested) practice is to set CPU **requests** but **no CPU limits**. The argument: a CPU limit throttles your Pod even when the node has idle cores, while a request already guarantees you a fair share under contention. The counter-argument: without limits, a noisy neighbour can use all the spare CPU and make latency unpredictable, and your tests will not show what happens under load. For **memory**, everyone agrees: set a limit, because memory cannot be taken back without killing the process. Discuss with your neighbour what you would pick for a latency-sensitive API.
 
 ---
 
@@ -120,4 +159,19 @@ Delete the stress tests so they don't eat your laptop's battery:
 ```bash
 kubectl delete -f k8s/day-2/prime-numbers.yaml
 kubectl delete -f k8s/day-2/memory-grabber.yaml
+```
+
+---
+
+✅ **Checkpoint**: the stress tests are gone, and the Pods you left behind are healthy:
+
+```bash
+kubectl get pods
+```
+
+```text
+NAME                          READY   STATUS    RESTARTS   AGE
+log-service-55479d5d85-96bb5  1/1     Running   0          12m
+log-service-55479d5d85-jl8np  1/1     Running   0          12m
+log-service-55479d5d85-r52rm  1/1     Running   0          12m
 ```

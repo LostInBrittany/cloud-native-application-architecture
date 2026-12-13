@@ -1,0 +1,15 @@
+# Trimmed Prometheus: only the server, to fit on a laptop.
+alertmanager:
+  enabled: false
+kube-state-metrics:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+prometheus-pushgateway:
+  enabled: false
+
+server:
+  global:
+    # A 5s scrape interval makes testing faster
+    scrape_interval: 5s
+    scrape_timeout: 4s

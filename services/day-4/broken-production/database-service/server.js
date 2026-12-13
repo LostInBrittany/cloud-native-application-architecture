@@ -2,15 +2,14 @@ import express from 'express';
 
 const app = express();
 const PORT = process.env.PORT || 8080;
-const DB_NAME = process.env.DB_NAME; // BUG: Required but not set in manifest!
+const DB_NAME = process.env.DB_NAME;
 const CHAOS_FAILURE_RATE = parseFloat(process.env.CHAOS_FAILURE_RATE || '0');
 
 app.use(express.json());
 
-// BUG: Crash if DB_NAME is not set
 if (!DB_NAME) {
     console.error('FATAL: DB_NAME environment variable is required!');
-    process.exit(1); // Will cause CrashLoopBackOff
+    process.exit(1);
 }
 
 // In-memory "database"
@@ -22,8 +21,7 @@ const database = {
 
 console.log(`Database initialized: ${DB_NAME}`);
 
-// Chaos engineering: randomly fail requests
-function maybeInjectChaos() {
+function storageUnavailable() {
     if (CHAOS_FAILURE_RATE > 0 && Math.random() < CHAOS_FAILURE_RATE) {
         return true;
     }
@@ -36,19 +34,16 @@ app.get('/health', (req, res) => {
         status: 'healthy',
         service: 'database-service',
         database: DB_NAME,
-        orderCount: database.orders.length,
-        chaosEnabled: CHAOS_FAILURE_RATE > 0
+        orderCount: database.orders.length
     });
 });
 
 // Store order endpoint
 app.post('/store', (req, res) => {
-    // BUG: Chaos mode - randomly fail 50% of requests
-    if (maybeInjectChaos()) {
-        console.error('CHAOS: Simulated database failure');
+    if (storageUnavailable()) {
+        console.error('Storage error: write failed (connection to storage backend lost)');
         return res.status(500).json({
-            error: 'Database temporarily unavailable',
-            chaos: true
+            error: 'Database temporarily unavailable'
         });
     }
 
@@ -69,11 +64,10 @@ app.post('/store', (req, res) => {
 
 // Get all orders endpoint
 app.get('/orders', (req, res) => {
-    if (maybeInjectChaos()) {
-        console.error('CHAOS: Simulated database failure');
+    if (storageUnavailable()) {
+        console.error('Storage error: write failed (connection to storage backend lost)');
         return res.status(500).json({
-            error: 'Database temporarily unavailable',
-            chaos: true
+            error: 'Database temporarily unavailable'
         });
     }
 
@@ -86,8 +80,8 @@ app.get('/orders', (req, res) => {
 
 // Get single order
 app.get('/orders/:id', (req, res) => {
-    if (maybeInjectChaos()) {
-        return res.status(500).json({ error: 'Database error', chaos: true });
+    if (storageUnavailable()) {
+        return res.status(500).json({ error: 'Database error' });
     }
 
     const order = database.orders.find(o => o.id === req.params.id);
@@ -97,23 +91,19 @@ app.get('/orders/:id', (req, res) => {
     res.json(order);
 });
 
-// Debug endpoint
-app.get('/debug/chaos', (req, res) => {
-    res.json({
-        chaosEnabled: CHAOS_FAILURE_RATE > 0,
-        failureRate: CHAOS_FAILURE_RATE,
-        message: CHAOS_FAILURE_RATE > 0
-            ? `⚠️  ${CHAOS_FAILURE_RATE * 100}% of requests will fail randomly!`
-            : 'Chaos mode disabled'
-    });
-});
-
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
     console.log(JSON.stringify({
         msg: 'Database Service started',
         port: PORT,
-        database: DB_NAME,
-        chaosFailureRate: CHAOS_FAILURE_RATE,
-        warning: CHAOS_FAILURE_RATE > 0 ? 'CHAOS MODE ENABLED!' : null
+        database: DB_NAME
     }));
+});
+
+// Graceful shutdown: Node runs as PID 1 in the container and ignores SIGTERM by default,
+// so stop the HTTP server and exit ourselves (otherwise Kubernetes waits the full
+// grace period and then kills the pod).
+process.on("SIGTERM", () => {
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), 1500).unref();
 });

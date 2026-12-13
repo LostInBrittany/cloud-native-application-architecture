@@ -27,6 +27,8 @@ spec:
               value: "dev"
             - name: FEATURE_FLAG_X
               value: "off"
+            - name: SERVICE_B_URL
+              value: "http://service-b:8080"
 ---
 apiVersion: v1
 kind: Service
@@ -35,7 +37,7 @@ metadata:
   labels:
     app: service-a
 spec:
-  type: ClusterIP
+  type: LoadBalancer
   selector:
     app: service-a
   ports:

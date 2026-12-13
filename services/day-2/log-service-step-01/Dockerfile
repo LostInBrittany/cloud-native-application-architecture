@@ -1,10 +1,10 @@
-FROM node:24-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 
 # Install deps
-COPY package.json ./
-RUN npm install
+COPY package*.json ./
+RUN npm ci --omit=dev
 
 # Copy source
 COPY server.js ./
@@ -12,4 +12,6 @@ COPY server.js ./
 ENV PORT=8080
 EXPOSE 8080
 
-CMD ["npm", "start"]
+USER node
+
+CMD ["node", "server.js"]

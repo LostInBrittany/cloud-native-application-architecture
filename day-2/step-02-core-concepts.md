@@ -39,8 +39,6 @@ kubectl get services
 
 Describe the Deployment to see its configuration:
 
-Describe the Deployment to see its configuration:
-
 ```bash
 kubectl describe deployment log-service
 ```
@@ -50,6 +48,14 @@ Ask yourself:
 * Which field controls the number of Pods?
 * Which labels link Pods to the Service?
 * What is the current image version?
+
+You can also ask which Pods the Service currently sends traffic to. This is stored in an **EndpointSlice**:
+
+```bash
+kubectl get endpointslices -l kubernetes.io/service-name=log-service
+```
+
+(The older `kubectl get endpoints` still works, but the Endpoints API is deprecated in favour of EndpointSlices.)
 
 ---
 
@@ -103,8 +109,21 @@ You can edit the API object directly in your editor:
 kubectl edit deployment log-service
 ```
 
-Try changing the `replicas` field back to 3, or adding an environment variable.
+Change the `replicas` field from 5 to 3. (You could also add an environment variable.)
 Upon save, Kubernetes will apply the change immediately.
 
 > **Warning**: `kubectl edit` is great for debugging but **terrible for stability**.
 > Changes made here are not tracked in git. Always prefer updating your YAML files and running `kubectl apply`.
+
+---
+
+✅ **Checkpoint**: after scaling back to 3 replicas, this command shows `3/3`:
+
+```bash
+kubectl get deployment log-service
+```
+
+```text
+NAME          READY   UP-TO-DATE   AVAILABLE   AGE
+log-service   3/3     3            3           2m
+```

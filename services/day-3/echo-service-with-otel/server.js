@@ -1,5 +1,6 @@
 import express from "express";
 import os from "os";
+import { trace } from "@opentelemetry/api";
 
 import client from 'prom-client';
 
@@ -7,27 +8,39 @@ import client from 'prom-client';
 const register = new client.Registry();
 client.collectDefaultMetrics({ register }); // CPU, Memory, etc.
 
-// 2. Define Custom Metric (RED: Rate & Errors)
+// 2. Define Custom Metrics (RED: Rate, Errors, Duration)
 const httpRequestCounter = new client.Counter({
     name: 'http_requests_total',
     help: 'Total number of HTTP requests',
-    labelNames: ['method', 'path', 'status_code'],
+    labelNames: ['method', 'route', 'status'],
 });
 register.registerMetric(httpRequestCounter);
+
+const httpRequestDuration = new client.Histogram({
+    name: 'http_request_duration_seconds',
+    help: 'HTTP request duration in seconds',
+    labelNames: ['method', 'route', 'status'],
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+});
+register.registerMetric(httpRequestDuration);
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
 
-// 3. Middleware to Count
+// 3. Middleware to Count and Time
 app.use((req, res, next) => {
+    const start = process.hrtime.bigint();
     res.on('finish', () => {
         // Only count interesting paths (ignore health checks to reduce noise)
         if (req.path !== '/metrics' && req.path !== '/healthz') {
-            httpRequestCounter.inc({
+            // req.route is the route pattern ("/info"), never the raw URL: a bounded label.
+            const labels = {
                 method: req.method,
-                path: req.path,
-                status_code: res.statusCode,
-            });
+                route: req.route?.path ?? "unmatched",
+                status: res.statusCode,
+            };
+            httpRequestCounter.inc(labels);
+            httpRequestDuration.observe(labels, Number(process.hrtime.bigint() - start) / 1e9);
         }
     });
     next();
@@ -41,8 +54,6 @@ app.get('/metrics', async (req, res) => {
 app.use(express.urlencoded({ extended: true }));
 app.use((req, _res, next) => {
 
-    console.log("Headers:", JSON.stringify(req.headers)); // Debug OTel headers
-
     console.log(
         JSON.stringify({
             timestamp: new Date().toISOString(),
@@ -50,6 +61,7 @@ app.use((req, _res, next) => {
             method: req.method,
             path: req.path,
             hostname: os.hostname(),
+            trace_id: trace.getActiveSpan()?.spanContext().traceId,
         })
     );
     next();
@@ -57,9 +69,12 @@ app.use((req, _res, next) => {
 
 
 // CHAOS MONKEY
-const FLAKY_RATE = 0.5; // 50% chance of failure
+const FLAKY_RATE = Number(process.env.FLAKY_RATE ?? 0.5); // probability of failure (0 to 1)
 
 app.use((req, res, next) => {
+    // Never fail the health probes: a flaky app is not a dead app
+    if (req.path === "/healthz" || req.path === "/readyz") return next();
+
     if (Math.random() < FLAKY_RATE) {
         console.log(
             JSON.stringify({
@@ -68,6 +83,7 @@ app.use((req, res, next) => {
                 method: req.method,
                 path: req.path,
                 hostname: os.hostname(),
+                trace_id: trace.getActiveSpan()?.spanContext().traceId,
             })
         );
         return res.status(500).json({ error: "Internal Server Error (Simulated)" });
@@ -141,7 +157,7 @@ app.post("/echo", (req, res) => {
     });
 });
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
     // Intentionally log config at startup (safe subset only)
     console.log(
         JSON.stringify(
@@ -157,4 +173,13 @@ app.listen(port, () => {
             2
         )
     );
+});
+
+// Graceful shutdown. The OpenTelemetry register hook has its own SIGTERM handler that
+// flushes the spans but never exits, so we stop the HTTP server and exit ourselves
+// (otherwise Kubernetes waits the full grace period and then kills the pod).
+process.on("SIGTERM", () => {
+    server.close(() => setTimeout(() => process.exit(0), 300)); // short delay: let OTel flush
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), 1500).unref();
 });

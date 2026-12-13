@@ -26,6 +26,8 @@ spec:
               value: "echo-service-flaky"
             - name: APP_VERSION
               value: "chaos-mode"
+            - name: FLAKY_RATE
+              value: "0.5" # probability that a request fails (0 to 1)
 ---
 apiVersion: v1
 kind: Service

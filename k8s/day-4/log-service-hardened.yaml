@@ -35,7 +35,7 @@ spec:
           env:
             # Application config (from Day 3)
             - name: APP_NAME
-              value: "log-service-otel"
+              value: "log-service"
             - name: APP_VERSION
               value: "v1"
             - name: PORT
@@ -43,11 +43,21 @@ spec:
             # Service dependency
             - name: ECHO_SERVICE_URL
               value: "http://echo-service:8080"
-            # OpenTelemetry config (from Day 3)
+            # OpenTelemetry config (from Day 3, env-only: no code, no instrumentation.js)
             - name: OTEL_SERVICE_NAME
               value: "log-service"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: "http://tempo.monitoring.svc.cluster.local:4317"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "grpc"
+            - name: OTEL_TRACES_EXPORTER
+              value: "otlp"
+            - name: OTEL_METRICS_EXPORTER
+              value: "none"
+            - name: OTEL_LOGS_EXPORTER
+              value: "none"
+            - name: OTEL_NODE_DISABLED_INSTRUMENTATIONS
+              value: "fs"
           # NEW: Container-level security context
           securityContext:
             allowPrivilegeEscalation: false

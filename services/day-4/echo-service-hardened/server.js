@@ -1,5 +1,6 @@
 import express from "express";
 import os from "os";
+import { trace } from "@opentelemetry/api";
 
 import client from 'prom-client';
 
@@ -41,8 +42,6 @@ app.get('/metrics', async (req, res) => {
 app.use(express.urlencoded({ extended: true }));
 app.use((req, _res, next) => {
 
-    console.log("Headers:", JSON.stringify(req.headers)); // Debug OTel headers
-
     console.log(
         JSON.stringify({
             timestamp: new Date().toISOString(),
@@ -50,6 +49,7 @@ app.use((req, _res, next) => {
             method: req.method,
             path: req.path,
             hostname: os.hostname(),
+            trace_id: trace.getActiveSpan()?.spanContext().traceId,
         })
     );
     next();
@@ -73,6 +73,7 @@ app.use((req, res, next) => {
                 method: req.method,
                 path: req.path,
                 hostname: os.hostname(),
+                trace_id: trace.getActiveSpan()?.spanContext().traceId,
             })
         );
         return res.status(500).json({ error: "Internal Server Error (Simulated)" });
@@ -146,7 +147,7 @@ app.post("/echo", (req, res) => {
     });
 });
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
     // Intentionally log config at startup (safe subset only)
     console.log(
         JSON.stringify(
@@ -162,4 +163,13 @@ app.listen(port, () => {
             2
         )
     );
+});
+
+// Graceful shutdown. The OpenTelemetry register hook has its own SIGTERM handler that
+// flushes the spans but never exits, so we stop the HTTP server and exit ourselves
+// (otherwise Kubernetes waits the full grace period and then kills the pod).
+process.on("SIGTERM", () => {
+    server.close(() => setTimeout(() => process.exit(0), 300)); // short delay: let OTel flush
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), 1500).unref();
 });

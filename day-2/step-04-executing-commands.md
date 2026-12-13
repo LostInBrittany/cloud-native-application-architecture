@@ -69,7 +69,17 @@ Did our code actually get copied correctly?
 kubectl exec <pod-name> -- ls -l /app
 ```
 
-You should see `server.js` and `package.json`.
+You should see `server.js`, `package.json`, `package-lock.json` and the `node_modules` directory:
+
+```text
+total 48
+drwxr-xr-x   70 root     root          4096 Dec 13 20:26 node_modules
+-rw-r--r--    1 root     root         34877 Dec 13 20:24 package-lock.json
+-rw-r--r--    1 root     root           273 Dec 17  2025 package.json
+-rw-r--r--    1 root     root          1188 Dec 17  2025 server.js
+```
+
+(The dates and sizes will differ on your machine; the four names are what matters.)
 
 ---
 
@@ -84,14 +94,31 @@ kubectl exec -it <pod-name> -- sh
 *   `-i`: Interactive (pass stdin)
 *   `-t`: Allocate a TTY (terminal)
 
-Inside the container, you are root (usually). Be careful!
+Inside the container, check who you are and what is running:
 
 ```sh
 # inside the container
+id
 ps aux
-top
 exit
 ```
+
+`id` shows `uid=1000(node)`: our Dockerfile ends with `USER node`, so the process does **not** run as root. Many images do run as root by default, so always check. `ps aux` shows `node server.js` as PID 1: the container is just one process.
+
+---
+
+## Aside: Debugging a Container With No Shell
+
+Our image is based on Alpine, so it has `sh` and `wget`. Hardened images (distroless, scratch) have **no shell at all**, and `kubectl exec` cannot help. For that case, Kubernetes can attach a temporary **ephemeral container** with your own tools to a running Pod:
+
+```bash
+kubectl debug -it <pod-name> --image=busybox:1.37 --target=log-service
+```
+
+* `--image=busybox:1.37`: the toolbox image (pinned, like every image in this course).
+* `--target=log-service`: share the process namespace of the `log-service` container, so you can see its processes. The Pod also shares one network namespace, so `wget -qO- localhost:8080` reaches the app.
+
+Try `ps aux` and `wget -qO- localhost:8080` in the debug shell, then `exit`. The application container was never touched or restarted.
 
 ---
 

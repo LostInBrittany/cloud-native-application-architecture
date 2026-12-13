@@ -74,11 +74,20 @@ app.get('/api/orders', async (req, res) => {
     }
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
     console.log(JSON.stringify({
         msg: 'API Service started',
         port: PORT,
         authServiceUrl: AUTH_SERVICE_URL,
         orderServiceUrl: ORDER_SERVICE_URL
     }));
+});
+
+// Graceful shutdown: Node runs as PID 1 in the container and ignores SIGTERM by default,
+// so stop the HTTP server and exit ourselves (otherwise Kubernetes waits the full
+// grace period and then kills the pod).
+process.on("SIGTERM", () => {
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), 1500).unref();
 });

@@ -47,37 +47,28 @@ Both can be injected into Pods as **Environment Variables** or **Files**.
 
 ---
 
-## 1. Update Your Service Code
+## 1. The Service Code (v2)
 
-We want to make our `log-service` configurable without touching the code.
-You need to modify your `log-service` (from Step 1) to support two new features driven by environment variables.
+We want the `log-service` to be configurable without touching the code.
+The reference implementation in `services/day-2/log-service-step-06` already supports two new features driven by environment variables:
 
-### The Task
+1.  **`PROCESS_NAME`**: if set, it is included in the JSON of every log line (e.g., `"process": "SuperLogger"`).
+2.  **`API_KEY`**: a new route `/admin` checks the request header `X-API-KEY`. If `API_KEY` is set and the header does not match, it returns `401 Unauthorized`; otherwise `200 OK`.
 
-Modify your `server.js` (or `main.py` / `main.go`) to:
+Read the code, and look for the lines marked `[NEW]`:
 
-1.  **Read `PROCESS_NAME`**:
-    *   Read this environment variable.
-    *   If set, include it in the JSON output of every log line (e.g., `"process": "SuperLogger"`).
-2.  **Read `API_KEY`**:
-    *   Read this environment variable.
-    *   Add a new route `/admin` that checks for a request header `X-API-KEY`.
-    *   If `API_KEY` is set and the header doesn't match, return `401 Unauthorized`.
-    *   Otherwise, return `200 OK` with some "secret" data.
+* **[server.js](../services/day-2/log-service-step-06/server.js)**
 
-### Reference Implementation
-
-If you get stuck or want to move fast, we have provided an updated version of the code in:
-📂 `services/day-2/log-service-step-6`
+*(Fast finishers who wrote their own service in Step 1: add these two features to yours instead.)*
 
 ### Build and Load the Image
 
-Once your code is ready, build a new version of the image:
-
 ```bash
-docker build -t log-service:v2 services/day-2/log-service-step-6
+docker build -t log-service:v2 services/day-2/log-service-step-06
 k3d image import log-service:v2 -c day2
 ```
+
+This is a **new tag** (`v2`), so the nodes will not confuse it with `v1`.
 
 ---
 
@@ -110,36 +101,29 @@ kubectl apply -f k8s/day-2/log-config-secret.yaml
 
 ---
 
-## 3. Update the Deployment
+## 3. Deploy v2
 
-We need to tell the Pod to use these values.
-Edit `k8s/day-2/log-service.yaml` to use image `v2` and inject the variables.
+The Deployment that injects these values is a new file, `k8s/day-2/log-service-v2.yaml`, so that we never edit the file of the previous step. It is the same Deployment and Service as `log-service.yaml`, with three differences in the container. Read them:
 
 ```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: log-service
-  # ...
-spec:
-  # ...
-  template:
-    # ...
-    spec:
       containers:
         - name: log-service
-          image: log-service:v2  # <--- UPDATE IMAGE TAG
+          image: log-service:v2
           imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8080
           env:
             - name: APP_VERSION
               value: "v2"
-            # [NEW] Inject from ConfigMap
+            - name: LOG_LEVEL
+              value: "info"
+            # Injected from the ConfigMap log-config
             - name: PROCESS_NAME
               valueFrom:
                 configMapKeyRef:
                   name: log-config
                   key: PROCESS_NAME
-            # [NEW] Inject from Secret
+            # Injected from the Secret log-secret
             - name: API_KEY
               valueFrom:
                 secretKeyRef:
@@ -147,10 +131,15 @@ spec:
                   key: API_KEY
 ```
 
-Apply the changes:
+* `image: log-service:v2` (a new image tag)
+* `PROCESS_NAME` comes from the ConfigMap `log-config` (`configMapKeyRef`)
+* `API_KEY` comes from the Secret `log-secret` (`secretKeyRef`)
+
+Apply it (it updates the existing `log-service` Deployment) and wait for the rollout to complete:
 
 ```bash
-kubectl apply -f k8s/day-2/log-service.yaml
+kubectl apply -f k8s/day-2/log-service-v2.yaml
+kubectl rollout status deployment/log-service
 ```
 
 ---
@@ -222,7 +211,112 @@ echo "c2VjcmV0MTIz" | base64 -d
 > [!WARNING]
 > Kubernetes Secrets are stored as **Base64 encoded strings**.
 > They are **NOT** encrypted by default (unless your administrator has configured Encryption at Rest for etcd).
-> Do not commit raw Secrets to Git! Use tools like SealedSecrets, SOPS, or Vault for real production secrets.
+> Do not commit raw Secrets to Git! Use tools like Sealed Secrets, SOPS, or Vault for real production secrets. The **External Secrets Operator** is the other common answer: it syncs Secrets from an external store (AWS Secrets Manager, Vault, ...) so that no secret value lives in Git at all.
+
+---
+
+## 6. Rollouts: Updating, Failing and Rolling Back (about 20 min)
+
+You have just done a rolling update (`v1` to `v2`) without noticing. Kubernetes creates a new ReplicaSet, starts the new Pod, and only then removes the old one. Let's look at how to observe, break and undo that process.
+
+### 6.1 Observe a rollout
+
+```bash
+kubectl rollout status deployment/log-service
+kubectl rollout history deployment/log-service
+```
+
+```text
+REVISION  CHANGE-CAUSE
+1         <none>
+2         <none>
+```
+
+Each revision is a ReplicaSet kept by the Deployment. (`CHANGE-CAUSE` is empty because we did not annotate the changes.)
+
+### 6.2 Deploy a broken version, on purpose
+
+Point the Deployment at an image tag that does not exist:
+
+```bash
+kubectl set image deployment/log-service log-service=log-service:v99
+kubectl get pods
+```
+
+```text
+NAME                           READY   STATUS             RESTARTS   AGE
+log-service-5b9cb54769-rq4tx   0/1     ImagePullBackOff   0          20s
+log-service-847f78f7b9-czgb6   1/1     Running            0          34s
+```
+
+The new Pod can never start (`ImagePullBackOff`), but the **old Pod keeps running** and the Service keeps answering:
+
+```bash
+curl localhost:8080
+kubectl rollout status deployment/log-service --timeout=15s
+```
+
+`curl` still works, and `rollout status` gives up with `error: timed out waiting for the condition`. This is the safety net of rolling updates: a bad version never replaces the last good one.
+
+### 6.3 Roll back
+
+```bash
+kubectl rollout undo deployment/log-service
+kubectl rollout status deployment/log-service
+kubectl rollout history deployment/log-service
+```
+
+The broken Pod is removed and the Deployment is back on `v2`. (The history shows a new revision number: an undo is a new rollout that reuses an old ReplicaSet.)
+
+> `kubectl set image` changed the live object but not your YAML file. In real life you would fix the file in Git and `kubectl apply` it.
+
+### 6.4 A ConfigMap change does not restart anything
+
+Change the ConfigMap:
+
+```bash
+kubectl patch configmap log-config --type merge -p '{"data":{"PROCESS_NAME":"MegaLogger"}}'
+```
+
+Now look at the environment of the running Pod:
+
+```bash
+kubectl exec deployment/log-service -- env | grep PROCESS_NAME
+```
+
+```text
+PROCESS_NAME=SuperLogger
+```
+
+Still the old value! Environment variables are read **once**, when the container starts. Kubernetes does not restart Pods when a ConfigMap changes. Force it:
+
+```bash
+kubectl rollout restart deployment/log-service
+kubectl rollout status deployment/log-service
+kubectl exec deployment/log-service -- env | grep PROCESS_NAME
+```
+
+```text
+PROCESS_NAME=MegaLogger
+```
+
+Restore the original ConfigMap value for the next steps:
+
+```bash
+kubectl apply -f k8s/day-2/log-config-secret.yaml
+```
+
+(Pods only pick it up the next time they restart. Step 7 deploys a new version, which does exactly that.)
+
+✅ **Checkpoint**: after all these experiments, the Deployment runs `log-service:v2` again:
+
+```bash
+kubectl get deployment log-service -o jsonpath='{.spec.template.spec.containers[0].image}'
+```
+
+```text
+log-service:v2
+```
 
 ---
 

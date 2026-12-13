@@ -32,7 +32,7 @@ They are interesting because they allow us to treat applications as **immutable 
 
 ## The Application: `echo-service`
 
-For this module, we use a very small HTTP service called **`echo-service`**. You can find it in the `services/echo-service` directory.
+For this module, we use a very small HTTP service called **`echo-service`**. You can find it in the `services/day-1/echo-service` directory.
 
 It exposes a few endpoints:
 
@@ -109,7 +109,7 @@ Important:
 Run the container:
 
 ```bash
-docker run --rm -p 8080:8080 \
+docker run --rm -p 9090:8080 \
   -e APP_NAME=echo-service \
   -e APP_VERSION=dev \
   -e FEATURE_FLAG_X=off \
@@ -120,7 +120,9 @@ What this does:
 
 * Starts a container **from the image**
 * Injects configuration via **environment variables**
-* Exposes port `8080` to your local machine
+* Exposes the container's port `8080` on port `9090` of your local machine
+
+> Why `9090` and not `8080`? Your `day1` cluster already owns port `8080` on your laptop (that is the `-p "8080:8080@loadbalancer"` you gave `k3d`). A host port can only be bound once, so the container uses another one. Keep this in mind: it comes back in Step 3.
 
 ---
 
@@ -129,19 +131,19 @@ What this does:
 In another terminal, test the endpoints:
 
 ```bash
-curl http://localhost:8080/healthz
+curl http://localhost:9090/healthz
 ```
 
 ```bash
-curl http://localhost:8080/info
+curl http://localhost:9090/info
 ```
 
 ```bash
-curl http://localhost:8080/config
+curl http://localhost:9090/config
 ```
 
 ```bash
-curl -X POST http://localhost:8080/echo \
+curl -X POST http://localhost:9090/echo \
   -H "Content-Type: application/json" \
   -d '{"hello":"world"}'
 ```
@@ -163,10 +165,12 @@ Then call `/info` again.
 Ask yourself:
 
 * Did the hostname change?
-* Did the PID change?
+* Did the PID change? Predict the answer first, then compare with what you observe.
 * Did the application “remember” anything?
 
 This is **expected behavior**.
+
+About the PID: every container runs in its **own PID namespace**. The PID that `/info` reports is the one the container sees: a small number, the same after every restart, because each new container starts counting from scratch. Your host sees the very same process under a completely different (and much larger) PID. Namespaces are one of the Linux features that make containers isolated.
 
 ---
 
@@ -244,4 +248,4 @@ Answer briefly:
 * What would happen if we tried to store data in the container filesystem?
 * Why is this model better suited for automation?
 
-We will reuse this same service in the next steps — **without changing the code**.
+We will reuse this same service in the next steps – **without changing the code**.

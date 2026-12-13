@@ -22,6 +22,7 @@ const port = Number(process.env.PORT ?? 8080);
 const APP_NAME = process.env.APP_NAME ?? "service-a";
 const APP_VERSION = process.env.APP_VERSION ?? "dev";
 const FEATURE_FLAG_X = process.env.FEATURE_FLAG_X ?? "off";
+const SERVICE_B_URL = process.env.SERVICE_B_URL ?? "http://service-b:8080";
 
 /**
  * Health endpoint (for k8s probes later)
@@ -44,7 +45,7 @@ app.get("/info", async (_req, res) => {
 
     let serviceBResponse;
     try {
-        const response = await fetch("http://service-b:8080/info");
+        const response = await fetch(`${SERVICE_B_URL}/info`);
         serviceBResponse = await response.json();
     } catch (error) {
         console.error("Failed to fetch service-b info:", error);
@@ -84,7 +85,7 @@ app.post("/echo", (req, res) => {
     });
 });
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
     // Intentionally log config at startup (safe subset only)
     console.log(
         JSON.stringify(
@@ -99,4 +100,13 @@ app.listen(port, () => {
             2
         )
     );
+});
+
+// Graceful shutdown: Node runs as PID 1 in the container and ignores SIGTERM by default,
+// so stop the HTTP server and exit ourselves (otherwise Kubernetes waits the full
+// grace period and then kills the pod).
+process.on("SIGTERM", () => {
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), 1500).unref();
 });

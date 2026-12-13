@@ -1,12 +1,14 @@
-FROM node:24-alpine
+FROM node:26-alpine
 
 WORKDIR /app
-COPY package.json /app
-RUN npm install
-COPY ./*.js /app/
-# At the end, set the user to use when running this image
+
+COPY package*.json ./
+RUN npm ci --omit=dev
+
+COPY ./*.js ./
+
+EXPOSE 8080
 
 USER node
 
-EXPOSE 8080
-CMD node index.js
+CMD ["node", "index.js"]

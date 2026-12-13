@@ -48,7 +48,7 @@ The real power comes when you link them:
 2.  **Dashboard** (Metric) shows: "It's jumping on `log-service` pod-xyz".
 3.  **Filter Logs** (Log) for `pod-xyz` + `status=500`.
 4.  **Find Trace ID** (Log) in one of the error logs.
-5.  **View Trace** (Trace) in Jaeger to see *exactly* where it failed (e.g., "Connection Timeout to Redis").
+5.  **View Trace** (Trace) in Tempo to see *exactly* where it failed (e.g., "Connection Timeout to Redis").
 
 ## The Challenge in Kubernetes
 
@@ -67,7 +67,7 @@ In this course, we use the industry standards (CNCF):
 | :--- | :--- | :--- |
 | **Logs** | JSON / Fluent Bit | **Loki** / ElasticSearch |
 | **Metrics** | OpenMetrics | **Prometheus** / Grafana |
-| **Traces** | OpenTelemetry | **Jaeger** / Tempo |
+| **Traces** | OpenTelemetry | **Tempo** / Jaeger |
 
 ---
 

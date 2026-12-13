@@ -13,26 +13,17 @@ If `Service A` calls `Service B` and `Service B` hangs:
 
 ## Goal
 
-We will modify our `log-service` consumer to handle failures gracefully.
+We will make our `log-service` (the consumer) survive a slow dependency, and see exactly what a user experiences before and after.
+
+> **Where we are.** In step 1 you applied `k8s/day-3/backends.yaml`: an `echo-service` (no artificial delay yet) and a `log-service` that calls it. The `HTTPRoute` sends `/echo` and `/log` to them. In this step we **apply new manifests on top of those Deployments**: `kubectl apply` updates them in place (same names, new image or settings), so there is nothing to delete first.
 
 ## 1. Simulate Latency
 
-To test timeouts, we need a slow service. Instead of finding a real slow server, we will make our `echo-service` artificially slow.
+To test timeouts, we need a slow service. Instead of finding a real slow server, we make our `echo-service` artificially slow.
 
-### 1.1 Create `echo-service-with-delay`
+### 1.1 The Code
 
-We'll create a new version of echo-service with artificial latency.
-
-**Step 1: Copy the service code**
-
-```bash
-# Copy from Day 1's echo-service
-cp -r services/day-1/echo-service services/day-3/echo-service-with-delay
-```
-
-**Step 2: Modify the server code**
-
-Open `services/day-3/echo-service-with-delay/server.js` and add this middleware **before** the routes (around line 18):
+The image `echo-service-with-delay` (source in `services/day-3/echo-service-with-delay`) is the Day 1 `echo-service` plus one middleware, placed **before** the routes:
 
 ```javascript
 // SIMULATE LATENCY
@@ -48,19 +39,11 @@ app.use((req, res, next) => {
 });
 ```
 
-**Step 3: Build and import the Docker image**
+With `SIMULATE_DELAY_MS=0` (the default) requests pass straight through. Any other value delays **every** request by that many milliseconds. The image was built by `scripts/build-all.sh` and imported into the cluster by `scripts/import-day.sh 3 day3`.
 
-```bash
-# Build the new image
-docker build -t echo-service-with-delay:latest services/day-3/echo-service-with-delay
+### 1.2 The Manifest
 
-# Import into k3d cluster
-k3d image import echo-service-with-delay:latest -c day3
-```
-
-### 1.2 Create the Deployment Manifest
-
-Create `k8s/day-3/echo-service-with-delay.yaml`:
+`k8s/day-3/echo-service-with-delay.yaml` is the same Deployment and Service as in step 1, with one important change: `SIMULATE_DELAY_MS` is now `3000`.
 
 ```yaml
 apiVersion: apps/v1
@@ -81,6 +64,7 @@ spec:
     spec:
       containers:
         - name: echo-service
+          # Make sure to build this image from services/day-3/echo-service-with-delay
           image: echo-service-with-delay:latest
           imagePullPolicy: IfNotPresent
           ports:
@@ -89,11 +73,11 @@ spec:
             - name: APP_NAME
               value: "echo-service"
             - name: APP_VERSION
-              value: "v1"
-            - name: PORT
-              value: "8080"
+              value: "echo-service-with-delay"
+            - name: FEATURE_FLAG_X
+              value: "off"
             - name: SIMULATE_DELAY_MS
-              value: "3000"  # 3 seconds delay
+              value: "3000" # 3 seconds delay
 ---
 apiVersion: v1
 kind: Service
@@ -111,330 +95,144 @@ spec:
       targetPort: 8080
 ```
 
-**Deploy it:**
+Apply it. Kubernetes sees a changed pod template and rolls the `echo-service` pod:
 
 ```bash
 kubectl apply -f k8s/day-3/echo-service-with-delay.yaml
+kubectl rollout status deployment/echo-service
 ```
 
-### 1.3 Expose via Ingress
+### 1.3 Verify the Latency
 
-Now, update your Ingress to route `/echo` to this service.
-Add the following rule to `k8s/day-3/ingress.yaml`:
-
-```yaml
-          - path: /echo
-            pathType: Prefix
-            backend:
-              service:
-                name: echo-service
-                port:
-                  number: 8080
-```
-
-Apply the ingress change:
+The `HTTPRoute` from step 1 rewrites the prefix `/echo` to `/`, so `/echo/info` reaches the service as `/info`:
 
 ```bash
-kubectl apply -f k8s/day-3/ingress.yaml
+time curl localhost:8080/echo/info
 ```
 
-**Verify Latency:**
-Wait a few seconds for pods to restart, then run:
+You should see the JSON answer after about **3 seconds**.
 
-```bash
-time curl localhost:8080/echo/echo
-```
-_(Note: The first '/echo' is the ingress path, the second '/echo' is the service endpoint)_
+## 2. Cascading Latency
 
-You should see it takes ~3 seconds to respond.
-
-
-## 2. The Timeout Pattern
-
-We are going to simulate a real-world scenario: **Cascading Latency**.
+We are going to see a real-world scenario: **Cascading Latency**.
 
 You have two services:
-1.  **`log-service`** (Consumer): Receives logs from users. Use the code from Day 2.
-2.  **`echo-service`** (Dependency): A downstream service that is now **slow** (taking 3s to respond).
+1.  **`log-service`** (Consumer): the service our users call.
+2.  **`echo-service`** (Dependency): a downstream service that is now **slow** (3 s per request).
 
-### 2.1 Setup: The "Enrichment" Feature
+### 2.1 The "Enrichment" Feature
 
-We want to "enrich" every log message with information from `echo-service`.
-
-**Step 1: Copy the service**
-
-```bash
-# Copy from Day 2
-cp -r services/day-2/log-service-step-01 services/day-3/log-service-with-service-dependencies
-```
-
-**Step 2: Add service dependency call**
-
-In your `services/day-3/log-service-with-service-dependencies/server.js`, add a function to call echo-service.
-
-At the top of the file, add the echo-service URL configuration:
+`log-service` "enriches" every request with data from `echo-service`. The code is in `services/day-3/log-service-with-service-dependencies/server.js`:
 
 ```javascript
-const ECHO_SERVICE_URL = process.env.ECHO_SERVICE_URL || "http://echo-service:8080";
-```
+// Mock dependency URL (in K8s this would be the service DNS)
+const DEPENDENCY_URL = process.env.DEPENDENCY_URL || "http://echo-service:8080/info";
 
-> **Note:** We use `http://echo-service:8080` to call the service **internally within the Kubernetes cluster** (pod-to-pod communication). This bypasses the Ingress entirely. The Ingress (`localhost:8080/echo`) is only for external access from outside the cluster.
+app.all("*", async (req, res) => {
+    let dependencyInfo = null;
 
-Then create a helper function to enrich log messages by calling echo-service:
-
-```javascript
-// Helper function to enrich logs with data from echo-service
-async function enrichLogWithEchoData(logEntry) {
     try {
-        // Call echo-service to get enrichment data
-        const response = await fetch(`${ECHO_SERVICE_URL}/echo`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: 'enrich' })
-        });
-
-        if (!response.ok) {
-            console.warn(`Echo service returned ${response.status}`);
-            return logEntry; // Return without enrichment
+        console.log(`Calling dependency: ${DEPENDENCY_URL}`);
+        const response = await fetch(DEPENDENCY_URL);
+        if (response.ok) {
+            dependencyInfo = await response.json();
+        } else {
+            dependencyInfo = { error: `Dependency returned ${response.status}` };
         }
-
-        const echoData = await response.json();
-
-        // Add enrichment data to the log entry
-        return {
-            ...logEntry,
-            enrichment: {
-                echoedAt: echoData.timestamp,
-                echoedBy: echoData.hostname
-            }
-        };
     } catch (error) {
-        console.warn('Failed to enrich log:', error.message);
-        return logEntry; // Return without enrichment on error
+        console.error("Dependency call failed:", error.message);
+        dependencyInfo = { error: error.message };
     }
-}
-```
-
-Then update your `/log` endpoint to use this enrichment function:
-
-```javascript
-app.post('/log', async (req, res) => {
-    const logEntry = {
-        timestamp: new Date().toISOString(),
-        message: req.body.message || 'No message',
-        level: req.body.level || 'info'
-    };
-
-    // Enrich the log with data from echo-service
-    const enrichedLog = await enrichLogWithEchoData(logEntry);
-
-    console.log(JSON.stringify(enrichedLog));
 
     res.json({
-        status: 'logged',
-        entry: enrichedLog
+        message: "Hello from log-service",
+        received: {
+            method: req.method,
+            path: req.path,
+            query: req.query,
+            body: req.body,
+            headers: req.headers
+        },
+        enrichment: dependencyInfo, // The data from the slow service
+        environment: {
+            hostname: os.hostname(),
+            version: APP_VERSION,
+            logLevel: LOG_LEVEL
+        }
     });
 });
 ```
 
-**Step 3: Build and import the image**
+Things to notice:
+*   `app.all("*", ...)` answers **any** method and path, so `GET /log`, `POST /log` or `GET /anything` all work (Express 4 syntax).
+*   The dependency URL comes from the environment variable `DEPENDENCY_URL`. In Kubernetes it is the Service DNS name `http://echo-service:8080/info`: a pod-to-pod call **inside the cluster**, which never goes through the Gateway. The Gateway (`localhost:8080/echo`) is only for clients outside the cluster.
+*   `fetch(DEPENDENCY_URL)` has **no timeout**. If `echo-service` takes 3 s, `log-service` takes 3 s too.
+
+This is the `log-service` you deployed in step 1 (`k8s/day-3/backends.yaml`). Nothing to apply.
+
+### 2.2 Verify the Cascading Latency
 
 ```bash
-# Build the image
-docker build -t log-service-with-service-dependencies:latest services/day-3/log-service-with-service-dependencies
-
-# Import into k3d
-k3d image import log-service-with-service-dependencies:latest -c day3
+time curl localhost:8080/log
 ```
 
-**Step 4: Create the deployment**
+Expected time: **3+ seconds**. The user of `log-service` pays for the slowness of a dependency they have never heard of. With enough traffic, all of `log-service`'s resources end up waiting for `echo-service`.
 
-Create `k8s/day-3/log-service-with-service-dependencies.yaml`:
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: log-service
-  labels:
-    app: log-service
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: log-service
-  template:
-    metadata:
-      labels:
-        app: log-service
-    spec:
-      containers:
-        - name: log-service
-          image: log-service-with-service-dependencies:latest
-          imagePullPolicy: IfNotPresent
-          ports:
-            - containerPort: 8080
-          env:
-            - name: APP_NAME
-              value: "log-service"
-            - name: APP_VERSION
-              value: "v1"
-            - name: PORT
-              value: "8080"
-            - name: ECHO_SERVICE_URL
-              value: "http://echo-service:8080"  # Kubernetes Service DNS
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: log-service
-  labels:
-    app: log-service
-spec:
-  type: ClusterIP
-  selector:
-    app: log-service
-  ports:
-    - name: http
-      port: 8080
-      targetPort: 8080
-```
-
-**Deploy it:**
-
-```bash
-kubectl apply -f k8s/day-3/log-service-with-service-dependencies.yaml
-```
-
-**Step 5: Expose via Ingress**
-
-Add to `k8s/day-3/ingress.yaml`:
-```yaml
-          - path: /log
-            pathType: Prefix
-            backend:
-              service:
-                name: log-service
-                port:
-                  number: 8080
-```
-
-**The Problem:**
-Since Ingress routes `/log` -> `log-service` -> `echo-service` (internal), and `echo-service` answers in 3 seconds, `log-service` will now effectively "hang" for 3 seconds.
-
-**Verify Cascading Latency:**
-```bash
-time curl -X POST -H "Content-Type: application/json" -d '{}' localhost:8080/log
-```
-Expected time: **3+ seconds**.
-
-
-### 2.2 Task: Implement a Timeout
+## 3. The Timeout Pattern
 
 We cannot let a helper service bring down our main service.
 
-**Goal:** Modify `log-service` to give up if `echo-service` takes more than **1 second**.
+**Goal:** `log-service` gives up if `echo-service` takes more than **1 second**, and still answers the user.
 
-**Step 1: Copy the service**
+### 3.1 The Code
 
-```bash
-# Copy from the previous version
-cp -r services/day-3/log-service-with-service-dependencies services/day-3/log-service-with-timeout
-```
-
-**Step 2: Add timeout to the fetch call**
-
-Modern JavaScript's `fetch()` API supports timeouts using `AbortController` and `AbortSignal`. Here's how it works:
-
-1. Create an `AbortController` - this gives you control to cancel the request
-2. Pass its `signal` to the fetch call
-3. Set a timeout that calls `controller.abort()` after your time limit
-4. Catch the `AbortError` and handle it gracefully
-
-Update your `enrichLogWithEchoData` function in `services/day-3/log-service-with-timeout/server.js`:
+The fixed version is `services/day-3/log-service-with-timeout/server.js`. The only change is in the request handler:
 
 ```javascript
-// Helper function to enrich logs with data from echo-service (with timeout)
-async function enrichLogWithEchoData(logEntry) {
-    // Create an AbortController to cancel the request if it takes too long
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 1000); // 1 second timeout
+    let dependencyInfo = null;
 
     try {
-        // Call echo-service with the abort signal
-        const response = await fetch(`${ECHO_SERVICE_URL}/echo`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: 'enrich' }),
-            signal: controller.signal  // Pass the abort signal
-        });
+        console.log(`Calling dependency: ${DEPENDENCY_URL}`);
 
-        // Clear the timeout if the request completed in time
-        clearTimeout(timeoutId);
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 1000); // 1s timeout
 
-        if (!response.ok) {
-            console.warn(`Echo service returned ${response.status}`);
-            return {
-                ...logEntry,
-                enrichment: 'unavailable (service error)'
-            };
-        }
-
-        const echoData = await response.json();
-
-        // Add enrichment data to the log entry
-        return {
-            ...logEntry,
-            enrichment: {
-                echoedAt: echoData.timestamp,
-                echoedBy: echoData.hostname
+        try {
+            const response = await fetch(DEPENDENCY_URL, { signal: controller.signal });
+            if (response.ok) {
+                dependencyInfo = await response.json();
+            } else {
+                dependencyInfo = { error: `Dependency returned ${response.status}` };
             }
-        };
-    } catch (error) {
-        // Clear the timeout
-        clearTimeout(timeoutId);
-
-        // Check if the error was due to timeout
-        if (error.name === 'AbortError') {
-            console.warn('Echo service timeout - request took longer than 1s');
-            return {
-                ...logEntry,
-                enrichment: 'unavailable (timeout)'
-            };
+        } finally {
+            clearTimeout(timeoutId);
         }
-
-        // Handle other errors (network issues, etc.)
-        console.warn('Failed to enrich log:', error.message);
-        return {
-            ...logEntry,
-            enrichment: 'unavailable (error)'
-        };
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            console.warn("Dependency call timed out");
+            dependencyInfo = { error: "upstream_dependency_timeout", degraded: true };
+        } else {
+            console.error("Dependency call failed:", error.message);
+            dependencyInfo = { error: error.message };
+        }
     }
-}
 ```
 
-**What this code does:**
+Modern JavaScript's `fetch()` is cancelled with an `AbortSignal`:
 
-1. **Creates AbortController**: `const controller = new AbortController()` - gives us a way to cancel the request
-2. **Sets timeout**: `setTimeout(() => controller.abort(), 1000)` - after 1 second, call `abort()` which cancels the fetch
-3. **Passes signal**: `signal: controller.signal` - connects the abort controller to the fetch request
-4. **Clears timeout on success**: If the request completes before 1s, we clear the timeout
-5. **Handles AbortError**: When the timeout fires, fetch throws an `AbortError` - we catch it and return the log without enrichment
-6. **Graceful degradation**: Always returns a valid log entry, never crashes the service
+1.  Create an `AbortController` – it gives you control to cancel the request.
+2.  Pass its `signal` to `fetch`.
+3.  Start a timer that calls `controller.abort()` after the time limit.
+4.  Catch the `AbortError` and degrade gracefully.
+5.  **Always clear the timer** (the `finally` block) so a finished request does not leave a timer behind.
 
-**Step 3: Build and import the image**
+> In step 4 we use the shorter `AbortSignal.timeout(ms)`, which creates the signal *and* the timer in one call. Here we keep the explicit form to see every moving part.
 
-```bash
-# Build the image
-docker build -t log-service-with-timeout:latest services/day-3/log-service-with-timeout
+**Graceful degradation** is the point: when the dependency times out, we do not return a 500. We answer `200 OK` and flag the missing part (`"degraded": true`). The user gets a slightly poorer answer, not an error.
 
-# Import into k3d
-k3d image import log-service-with-timeout:latest -c day3
-```
+### 3.2 The Manifest
 
-**Step 4: Create deployment manifest**
-
-Create `k8s/day-3/log-service-with-timeout.yaml` (copy from the previous manifest and update the image name):
+`k8s/day-3/log-service-with-timeout.yaml` is the same Deployment as before with the new image:
 
 ```yaml
 apiVersion: apps/v1
@@ -455,19 +253,18 @@ spec:
     spec:
       containers:
         - name: log-service
-          image: log-service-with-timeout:latest  # Updated image name
+          # This image should be built from services/day-3/log-service-with-timeout
+          image: log-service-with-timeout:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
           env:
-            - name: APP_NAME
-              value: "log-service"
             - name: APP_VERSION
-              value: "v1"
-            - name: PORT
-              value: "8080"
-            - name: ECHO_SERVICE_URL
-              value: "http://echo-service:8080"
+              value: "log-service-with-timeout"
+            - name: LOG_LEVEL
+              value: "info"
+            - name: DEPENDENCY_URL
+              value: "http://echo-service:8080/info"
 ---
 apiVersion: v1
 kind: Service
@@ -485,28 +282,34 @@ spec:
       targetPort: 8080
 ```
 
-**Deploy it:**
-
 ```bash
 kubectl apply -f k8s/day-3/log-service-with-timeout.yaml
+kubectl rollout status deployment/log-service
 ```
 
-### 2.3 Verify
+> **If you change `server.js` yourself**: rebuild, import the image, and restart the Deployment. The tag stays `:latest` and `imagePullPolicy` is `IfNotPresent`, so the node keeps using the image it already has until the pod is recreated.
+>
+> ```bash
+> docker build -t log-service-with-timeout:latest services/day-3/log-service-with-timeout
+> k3d image import log-service-with-timeout:latest -c day3
+> kubectl rollout restart deployment/log-service
+> ```
 
-1.  Deploy the updated `log-service`.
-2.  Send a request via Ingress:
+### 3.3 Verify
+
+Send the same request as before:
 
 ```bash
-time curl -X POST -H "Content-Type: application/json" -d '{}' localhost:8080/log
+time curl localhost:8080/log
 ```
 
-3.  **Expected result**:
-    *   Response time: **~1 second** (timeout threshold).
-    *   Status: **200 OK**.
-    *   Content: Log is saved, but "enrichment" data is missing (or says "unavailable").
+**Expected result**:
+*   Response time: **about 1 second** (the timeout threshold), not 3.
+*   Status: **200 OK**.
+*   Content: the `enrichment` field is `{"error":"upstream_dependency_timeout","degraded":true}`.
+*   `kubectl logs -l app=log-service --tail=5` shows `Dependency call timed out`.
 
-> You have successfully turned a critical failure (3s latency) into a minor degradation (missing field).
-
+> You have successfully turned a critical failure (3 s latency for everybody) into a minor degradation (one missing field).
 
 ---
 

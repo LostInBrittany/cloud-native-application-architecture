@@ -1,0 +1,10 @@
+# Tempo single binary, with the OTLP receivers listening on all interfaces
+# so that the services in other namespaces can send spans to it.
+tempo:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318

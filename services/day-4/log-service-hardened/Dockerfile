@@ -1,16 +1,20 @@
-FROM node:24-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 
 # Install deps
-COPY package.json ./
-RUN npm install
+COPY package*.json ./
+RUN npm ci --omit=dev
 
 # Copy source
 COPY server.js ./
-COPY instrumentation.js ./
 
 ENV PORT=8080
+# These services are ES modules: without this loader hook, OpenTelemetry cannot patch
+# Express and we lose the route and middleware spans (HTTP and fetch spans still work).
+ENV NODE_OPTIONS="--experimental-loader=@opentelemetry/instrumentation/hook.mjs"
 EXPOSE 8080
 
-CMD ["npm", "start"]
+USER node
+
+CMD ["node", "--import", "@opentelemetry/auto-instrumentations-node/register", "server.js"]
