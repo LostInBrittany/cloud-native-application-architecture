@@ -15,101 +15,152 @@ We need to pass a unique ID along the chain:
 
 We will implement this **manually** to understand the mechanism before using tools like OpenTelemetry.
 
-### 2.1 Modify `log-service` (The Initiator)
+The two services already exist in the repo: `services/day-3/log-service-with-tracing` (it started as a copy of `log-service-with-timeout`) and `services/day-3/echo-service-with-tracing` (a copy of `echo-service-with-delay`). Below is what changed in each.
 
-We need `log-service` to:
-1.  Check if a `X-Request-ID` header exists (from Ingress).
-2.  If not, generate a new UUID.
-3.  **Log it**.
+## 1. `log-service` (The Initiator)
+
+`log-service` must:
+1.  Use the `X-Request-ID` header if the caller already sent one (a client, a proxy, another service).
+2.  If not, generate a new UUID. Node.js has one built in: `crypto.randomUUID()`, no npm package needed.
+3.  **Log it** in every log line.
 4.  **Propagate it** to `echo-service`.
 
-**Task:**
-1.  Copy `services/day-3/log-service-with-timeout` to `services/day-3/log-service-with-tracing`.
-2.  Update `services/day-3/log-service-with-tracing/server.js`:
-
-```javascript
-import { v4 as uuidv4 } from 'uuid'; // You might need to install this or use crypto.randomUUID()
-
-// ... inside your request handler ...
-
-app.all("*", async (req, res) => {
-    // 1. Get or Generate Trace ID
-    const traceId = req.headers['x-request-id'] || crypto.randomUUID();
-
-    // 2. Add to Logger Context
-    console.log(JSON.stringify({
-        msg: "Handling request",
-        traceId: traceId,
-        // ... other fields
-    }));
-
-    // ...
-
-    // 3. Propagate to Dependency
-    try {
-        const response = await fetch(DEPENDENCY_URL, {
-            headers: {
-                'X-Request-ID': traceId // <--- CRITICAL: Passing the baton
-            },
-            signal: controller.signal
-        });
-        // ...
-    }
-    // ...
-});
-```
-
-*(Note: In Node.js > 14, `crypto.randomUUID()` is built-in. No need for npm `uuid`)*
-
-### 2.2 Modify `echo-service` (The Receiver)
-
-We need `echo-service` to:
-1.  Read the `X-Request-ID`.
-2.  Log it.
-
-**Task:**
-1.  Copy `services/day-3/echo-service-with-delay` (or `-step-01`) to `services/day-3/echo-service-with-tracing`.
-2.  Update `services/day-3/echo-service-with-tracing/server.js`:
+The ID is read once, in a middleware, and stored on the request object so every later handler can use it:
 
 ```javascript
 app.use((req, res, next) => {
-    const traceId = req.headers['x-request-id'] || "unknown";
+    // 1. Get or Generate Trace ID
+    const traceId = req.headers['x-request-id'] || crypto.randomUUID();
 
-    console.log(JSON.stringify({
-        msg: "request received",
-        traceId: traceId, // <--- Correlation happens here
+    // Attach traceId to request object for use in route handlers
+    req.traceId = traceId;
+
+    const context = {
+        timestamp: new Date().toISOString(),
+        msg: "Handling request",
+        traceId: traceId,
         method: req.method,
-        path: req.path
-        // ...
-    }));
+        path: req.path,
+        hostname: os.hostname(),
+        version: APP_VERSION,
+        // headers: req.headers, // Optional: reduce noise
+    };
+
+    // Log to stdout (standard way in K8s)
+    console.log(JSON.stringify(context));
+
     next();
 });
 ```
 
-### 2.3 Verify
+Then the handler passes it on to the dependency:
 
-1.  **Rebuild** and **Redeploy** both services (update image tags to `:tracing` or `:latest`).
-2.  Send a request:
+```javascript
+app.all("*", async (req, res) => {
+    let dependencyInfo = null;
+
+    try {
+        console.log(`Calling dependency: ${DEPENDENCY_URL}`);
+
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 1000); // 1s timeout
+
+        try {
+            const response = await fetch(DEPENDENCY_URL, {
+                signal: controller.signal,
+                headers: {
+                    'X-Request-ID': req.traceId // <--- Use ID from middleware
+                }
+            });
+            if (response.ok) {
+                dependencyInfo = await response.json();
+            } else {
+                dependencyInfo = { error: `Dependency returned ${response.status}` };
+            }
+        } finally {
+            clearTimeout(timeoutId);
+        }
+    } catch (error) {
+        if (error.name === 'AbortError') {
+            console.warn("Dependency call timed out");
+            dependencyInfo = { error: "upstream_dependency_timeout", degraded: true };
+        } else {
+            console.error("Dependency call failed:", error.message);
+            dependencyInfo = { error: error.message };
+        }
+    }
+    // ... then res.json(...) as before
+});
+```
+
+The line `'X-Request-ID': req.traceId` is the critical one: **passing the baton**. If you forget it in one service, the chain is broken and you cannot follow the request any further.
+
+## 2. `echo-service` (The Receiver)
+
+`echo-service` must read `X-Request-ID` and log it:
+
+```javascript
+app.use((req, _res, next) => {
+    const traceId = req.headers['x-request-id'] || "unknown";
+
+    console.log(
+        JSON.stringify({
+            timestamp: new Date().toISOString(),
+            msg: "Handling request",
+            traceId: traceId, // <--- Correlation happens here
+            method: req.method,
+            path: req.path,
+            hostname: os.hostname(),
+        })
+    );
+    next();
+});
+```
+
+If nobody sent an ID (for example a direct `curl` to echo-service), it logs `"unknown"`.
+
+## 3. Deploy
+
+The images were built by `scripts/build-all.sh`. Import them into the cluster (again if you rebuilt anything) and apply the two manifests. Both update the existing Deployments in place:
+
+```bash
+scripts/import-day.sh 3 day3
+
+kubectl apply -f k8s/day-3/echo-service-with-tracing.yaml
+kubectl apply -f k8s/day-3/log-service-with-tracing.yaml
+
+kubectl rollout status deployment/echo-service
+kubectl rollout status deployment/log-service
+```
+
+`echo-service-with-tracing.yaml` sets `SIMULATE_DELAY_MS` to `0` again, so the logs stay easy to read.
+
+> The tags are `:latest` with `imagePullPolicy: IfNotPresent`. If you rebuild an image and import it again, also run `kubectl rollout restart deployment/<name>`, otherwise the pod keeps running the old image.
+
+## 4. Verify
+
+1.  Send a request with an ID of your own, so you can recognise it:
     ```bash
-    curl localhost:8080/log
+    curl -H "X-Request-ID: demo-123" localhost:8080/log
     ```
-3.  **Find the Trace:**
-    Get the logs from both services and look for the matching ID.
+2.  **Find the trace** in the logs of both services:
 
     ```bash
-    # Get logs from log-service
     kubectl logs -l app=log-service --tail=10
-
-    # Get logs from echo-service
     kubectl logs -l app=echo-service --tail=10
     ```
 
-    You should see the **same UUID** in both outputs.
+    You should see `"traceId":"demo-123"` in **both** outputs.
+3.  Now send a request without an ID: `log-service` generates a UUID, and the same UUID shows up in both logs.
+    ```bash
+    curl localhost:8080/log
+    ```
 
 > **Why this matters:**
 > If `echo-service` throws an error, you can grep for that TraceID and instantly find the log entry in `log-service` that triggered it.
 
+> **The limits of doing it by hand.** Every service must remember to read and forward the header; `X-Request-ID` is our own convention, so no tool understands it; and it tells you *which* logs belong together but not *how long* each hop took. Step 8 replaces it with the standard `traceparent` header and OpenTelemetry.
+
 ---
 
 [Next: Retry Strategies](./step-04-retry-strategies.md)
-

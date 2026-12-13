@@ -17,13 +17,21 @@ spec:
     spec:
       containers:
         - name: echo-broken
-          image: echo-service-flaky:latest
+          # Built in step 2 (services/day-3/echo-service-with-delay)
+          image: echo-service-with-delay:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
           env:
             - name: PORT
               value: "8080"
+            - name: SIMULATE_DELAY_MS
+              value: "0"
+            - name: APP_NAME
+              valueFrom:
+                configMapKeyRef:
+                  name: echo-broken-config
+                  key: app-name
           resources:
             requests:
               memory: "32Mi"

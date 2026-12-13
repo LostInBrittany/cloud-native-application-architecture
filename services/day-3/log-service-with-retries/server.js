@@ -38,41 +38,63 @@ app.use((req, res, next) => {
 // Mock dependency URL (in K8s this would be the service DNS)
 const DEPENDENCY_URL = process.env.DEPENDENCY_URL || "http://echo-service:8080/info";
 
+// Retry policy
+const MAX_RETRIES = 3;            // 1 first attempt + 3 retries
+const PER_ATTEMPT_TIMEOUT_MS = Number(process.env.PER_ATTEMPT_TIMEOUT_MS ?? 1000);
+const OVERALL_DEADLINE_MS = Number(process.env.OVERALL_DEADLINE_MS ?? 3000);
+
+// Thrown when the overall budget is spent. It is never retried.
+class DeadlineExceededError extends Error {
+    constructor() {
+        super(`Overall deadline of ${OVERALL_DEADLINE_MS}ms exceeded`);
+        this.name = "DeadlineExceededError";
+    }
+}
+
 // Helper: Wait function
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-// Helper: Fetch with Retry
-async function fetchWithRetry(url, options = {}, retriesLeft = 3) {
-    const MAX_RETRIES = 3;
-    const attempt = MAX_RETRIES - retriesLeft + 1;
-    const backoff = 100 * Math.pow(2, attempt - 1); // recalculate backoff based on attempt
+// Helper: Fetch with Retry.
+// - one fresh AbortSignal.timeout() per attempt (a signal that has fired cannot be reused)
+// - one overall deadline for the whole call, retries and backoff included
+async function fetchWithRetry(url, options = {}) {
+    const deadline = Date.now() + OVERALL_DEADLINE_MS;
+    let lastError;
 
-    try {
-        const response = await fetch(url, options);
+    for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt++) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) throw new DeadlineExceededError();
 
-        // Success: Return response
-        if (response.ok) {
-            console.log(`✅ Dependency call succeeded on attempt #${attempt}`);
-            return response;
+        try {
+            const response = await fetch(url, {
+                ...options,
+                signal: AbortSignal.timeout(Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining)),
+            });
+
+            if (response.ok) {
+                console.log(`Dependency call succeeded on attempt #${attempt}`);
+                return response;
+            }
+
+            // Client errors (4xx): retrying will not help, give the answer back
+            if (response.status >= 400 && response.status < 500) return response;
+
+            await response.body?.cancel(); // free the connection before retrying
+            lastError = new Error(`Server returned ${response.status}`);
+        } catch (error) {
+            lastError = error; // per-attempt timeout, connection error...
         }
 
-        // Failure (4xx): Do NOT retry client errors
-        if (response.status >= 400 && response.status < 500) return response;
+        if (attempt > MAX_RETRIES) break; // no retries left
 
-        throw new Error(`Server returned ${response.status}`);
-    } catch (error) {
-        if (retriesLeft === 0) throw error; // No more retries
+        // Exponential backoff (100, 200, 400 ms) + jitter (0-50 ms) against thundering herds
+        const delay = 100 * 2 ** (attempt - 1) + Math.floor(Math.random() * 50);
+        if (Date.now() + delay >= deadline) throw new DeadlineExceededError();
 
-        // Jitter: Add random 0-50ms to avoid thundering herd
-        const jitter = Math.floor(Math.random() * 50);
-        const delay = backoff + jitter;
-
-        console.warn(`Request failed: ${error.message}. Retrying in ${delay}ms... (${retriesLeft} retries left)`);
+        console.warn(`Attempt #${attempt} failed: ${lastError.message}. Retrying in ${delay}ms...`);
         await sleep(delay);
-
-        // Recursive retry
-        return fetchWithRetry(url, options, retriesLeft - 1);
     }
+    throw lastError;
 }
 
 app.all("*", async (req, res) => {
@@ -81,27 +103,21 @@ app.all("*", async (req, res) => {
     try {
         console.log(`Calling dependency: ${DEPENDENCY_URL}`);
 
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 1000); // 1s timeout
-
-        try {
-            const fetchOptions = {
-                signal: controller.signal,
-                headers: {
-                    'X-Request-ID': req.traceId // <--- Use ID from middleware
-                }
-            };
-            const response = await fetchWithRetry(DEPENDENCY_URL, fetchOptions);
-            if (response.ok) {
-                dependencyInfo = await response.json();
-            } else {
-                dependencyInfo = { error: `Dependency returned ${response.status}` };
+        const response = await fetchWithRetry(DEPENDENCY_URL, {
+            headers: {
+                'X-Request-ID': req.traceId // <--- Use ID from middleware
             }
-        } finally {
-            clearTimeout(timeoutId);
+        });
+        if (response.ok) {
+            dependencyInfo = await response.json();
+        } else {
+            dependencyInfo = { error: `Dependency returned ${response.status}` };
         }
     } catch (error) {
-        if (error.name === 'AbortError') {
+        if (error.name === 'DeadlineExceededError') {
+            console.warn("Dependency call gave up: overall deadline exceeded");
+            dependencyInfo = { error: "upstream_dependency_deadline_exceeded", degraded: true };
+        } else if (error.name === 'TimeoutError') {
             console.warn("Dependency call timed out");
             dependencyInfo = { error: "upstream_dependency_timeout", degraded: true };
         } else {

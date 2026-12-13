@@ -6,10 +6,10 @@ At the end of this day, you should be able to:
 
 *   **Expose services with Ingress and the Gateway API** (Layer 7 routing).
 *   Understand and implement **application-level resilience patterns** (timeouts, retries).
-*   Trace a request across multiple services using **distributed tracing** (manually).
+*   Trace a request across multiple services using **distributed tracing**: first by hand with a correlation ID, then with **OpenTelemetry and Tempo**.
 *   Explain the "Three Pillars of Observability": **Logs, Metrics, and Traces**.
 *   Ship structured logs to a centralized system.
-*   Expose application metrics and visualize them in **Prometheus & Grafana**.
+*   Expose application metrics (a counter and a latency histogram) and visualize them in **Prometheus & Grafana** with the RED method.
 *   **Debug** a broken distributed application using a systematic approach.
 
 Day 3 helps you move from "It runs on my machine" to "It runs in production and I know what it's doing".
@@ -18,7 +18,7 @@ Day 3 helps you move from "It runs on my machine" to "It runs in production and 
 
 In Day 1 and 2, we focused on *deployment* and *platform primitives*.
 But deploying is only Day 1 stuff.
-Real engineering happens when things break—and in distributed systems, they **always** break.
+Real engineering happens when things break, and in distributed systems, they **always** break.
 
 Today we focus on two critical questions:
 
@@ -47,7 +47,7 @@ We will purposefully introduce failures and network issues to see how our applic
 
 ## Afternoon – The Complete Observability Stack
 
-We stop guessing and start measuring using the **LGTM Stack**.
+We stop guessing and start measuring using **Loki, Prometheus, Tempo and Grafana**.
 
 ### Step 5 – The Three Pillars of Observability
 👉 [Go to Step 5: The Three Pillars](./step-05-three-pillars.md)
@@ -55,7 +55,7 @@ We stop guessing and start measuring using the **LGTM Stack**.
 ### Step 6 – Logs (Fluent Bit + Loki)
 👉 [Go to Step 6: Centralized Logging](./step-06-centralized-logging.md)
 
-### Step 7 – Metrics (Prometheus)
+### Step 7 – Metrics (Prometheus & Grafana)
 👉 [Go to Step 7: Metrics & Prometheus](./step-07-metrics-prometheus.md)
 
 ### Step 8 – Traces (OpenTelemetry + Tempo)

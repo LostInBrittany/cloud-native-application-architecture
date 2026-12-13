@@ -8,26 +8,39 @@ import client from 'prom-client';
 const register = new client.Registry();
 client.collectDefaultMetrics({ register });
 
-// 2. Define Custom Metric
+// 2. Define Custom Metrics (RED: Rate, Errors, Duration)
 const httpRequestCounter = new client.Counter({
     name: 'http_requests_total',
     help: 'Total number of HTTP requests',
-    labelNames: ['method', 'path', 'status_code'],
+    labelNames: ['method', 'route', 'status'],
 });
 register.registerMetric(httpRequestCounter);
+
+const httpRequestDuration = new client.Histogram({
+    name: 'http_request_duration_seconds',
+    help: 'HTTP request duration in seconds',
+    labelNames: ['method', 'route', 'status'],
+    buckets: [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10],
+});
+register.registerMetric(httpRequestDuration);
 
 const app = express();
 app.use(express.json({ limit: "1mb" }));
 
-// 3. Middleware to Count
+// 3. Middleware to Count and Time
 app.use((req, res, next) => {
+    const start = process.hrtime.bigint();
     res.on('finish', () => {
+        // Only count interesting paths (ignore health checks to reduce noise)
         if (req.path !== '/metrics' && req.path !== '/healthz') {
-            httpRequestCounter.inc({
+            // req.route is the route pattern ("/info"), never the raw URL: a bounded label.
+            const labels = {
                 method: req.method,
-                path: req.path,
-                status_code: res.statusCode,
-            });
+                route: req.route?.path ?? "unmatched",
+                status: res.statusCode,
+            };
+            httpRequestCounter.inc(labels);
+            httpRequestDuration.observe(labels, Number(process.hrtime.bigint() - start) / 1e9);
         }
     });
     next();
@@ -62,48 +75,60 @@ const DEPENDENCY_URL = process.env.DEPENDENCY_URL || "http://echo-service:8080/i
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-// FETCH WITH RETRY (USING NATIVE FETCH)
-async function fetchWithRetry(url, options = {}, retriesLeft = 3) {
-    const MAX_RETRIES = 3;
-    const attempt = MAX_RETRIES - retriesLeft + 1;
-    const backoff = 100 * Math.pow(2, attempt - 1);
+// Retry policy
+const MAX_RETRIES = 3;            // 1 first attempt + 3 retries
+const PER_ATTEMPT_TIMEOUT_MS = Number(process.env.PER_ATTEMPT_TIMEOUT_MS ?? 1000);
+const OVERALL_DEADLINE_MS = Number(process.env.OVERALL_DEADLINE_MS ?? 3000);
 
-    try {
-        // Native fetch call with timeout using AbortController
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 5000);
-
-        const response = await fetch(url, {
-            method: options.method || 'GET',
-            headers: options.headers,
-            body: options.body,
-            signal: controller.signal
-        });
-
-        clearTimeout(timeoutId);
-
-        if (response.ok) {
-            console.log(`✅ Dependency call succeeded on attempt #${attempt}`);
-            return response;
-        }
-
-        // Don't retry on 4xx client errors
-        if (response.status >= 400 && response.status < 500) {
-            return response;
-        }
-
-        throw new Error(`Server returned ${response.status}`);
-    } catch (error) {
-        if (retriesLeft === 0) throw error;
-
-        const jitter = Math.floor(Math.random() * 50);
-        const delay = backoff + jitter;
-
-        console.warn(`Request failed: ${error.message}. Retrying in ${delay}ms... (${retriesLeft} retries left)`);
-        await sleep(delay);
-
-        return fetchWithRetry(url, options, retriesLeft - 1);
+// Thrown when the overall budget is spent. It is never retried.
+class DeadlineExceededError extends Error {
+    constructor() {
+        super(`Overall deadline of ${OVERALL_DEADLINE_MS}ms exceeded`);
+        this.name = "DeadlineExceededError";
     }
+}
+
+// Helper: Fetch with Retry.
+// - one fresh AbortSignal.timeout() per attempt (a signal that has fired cannot be reused)
+// - one overall deadline for the whole call, retries and backoff included
+async function fetchWithRetry(url, options = {}) {
+    const deadline = Date.now() + OVERALL_DEADLINE_MS;
+    let lastError;
+
+    for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt++) {
+        const remaining = deadline - Date.now();
+        if (remaining <= 0) throw new DeadlineExceededError();
+
+        try {
+            const response = await fetch(url, {
+                ...options,
+                signal: AbortSignal.timeout(Math.min(PER_ATTEMPT_TIMEOUT_MS, remaining)),
+            });
+
+            if (response.ok) {
+                console.log(`Dependency call succeeded on attempt #${attempt}`);
+                return response;
+            }
+
+            // Client errors (4xx): retrying will not help, give the answer back
+            if (response.status >= 400 && response.status < 500) return response;
+
+            await response.body?.cancel(); // free the connection before retrying
+            lastError = new Error(`Server returned ${response.status}`);
+        } catch (error) {
+            lastError = error; // per-attempt timeout, connection error...
+        }
+
+        if (attempt > MAX_RETRIES) break; // no retries left
+
+        // Exponential backoff (100, 200, 400 ms) + jitter (0-50 ms) against thundering herds
+        const delay = 100 * 2 ** (attempt - 1) + Math.floor(Math.random() * 50);
+        if (Date.now() + delay >= deadline) throw new DeadlineExceededError();
+
+        console.warn(`Attempt #${attempt} failed: ${lastError.message}. Retrying in ${delay}ms...`);
+        await sleep(delay);
+    }
+    throw lastError;
 }
 
 app.all("*", async (req, res) => {
@@ -114,16 +139,22 @@ app.all("*", async (req, res) => {
 
         // OTel handles Context Propagation automatically with fetch/HTTP
         const response = await fetchWithRetry(DEPENDENCY_URL);
-
         if (response.ok) {
             dependencyInfo = await response.json();
         } else {
             dependencyInfo = { error: `Dependency returned ${response.status}` };
         }
-
     } catch (error) {
-        console.error("Dependency call failed:", error.message);
-        dependencyInfo = { error: error.message };
+        if (error.name === 'DeadlineExceededError') {
+            console.warn("Dependency call gave up: overall deadline exceeded");
+            dependencyInfo = { error: "upstream_dependency_deadline_exceeded", degraded: true };
+        } else if (error.name === 'TimeoutError') {
+            console.warn("Dependency call timed out");
+            dependencyInfo = { error: "upstream_dependency_timeout", degraded: true };
+        } else {
+            console.error("Dependency call failed:", error.message);
+            dependencyInfo = { error: error.message };
+        }
     }
 
     res.json({

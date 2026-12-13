@@ -22,9 +22,12 @@ app.use((req, _res, next) => {
 
 
 // CHAOS MONKEY
-const FLAKY_RATE = 0.5; // 50% chance of failure
+const FLAKY_RATE = Number(process.env.FLAKY_RATE ?? 0.5); // probability of failure (0 to 1)
 
 app.use((req, res, next) => {
+    // Never fail the health probes: a flaky app is not a dead app
+    if (req.path === "/healthz" || req.path === "/readyz") return next();
+
     if (Math.random() < FLAKY_RATE) {
         console.log(
             JSON.stringify({
