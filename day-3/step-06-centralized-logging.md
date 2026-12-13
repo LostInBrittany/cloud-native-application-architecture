@@ -349,6 +349,7 @@ We have configured Grafana to be accessible at `http://localhost:8080/grafana`.
 2.  Login with:
     *   User: `admin`
     *   Password: `admin` (configured in the values file)
+3.  Grafana then asks you to change the default password. This is a throwaway local cluster: click **Skip**.
 
 ### Task 4.1: Look at the Provisioned Data Sources
 
