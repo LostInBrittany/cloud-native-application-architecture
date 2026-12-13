@@ -1,5 +1,7 @@
 # Step 8 – Distributed Tracing with OpenTelemetry & Tempo
 
+> Background: [traces and spans](./concepts.md#traces-and-spans), [context propagation and traceparent](./concepts.md#context-propagation-and-traceparent), [OpenTelemetry: API, SDK and zero-code](./concepts.md#opentelemetry-api-sdk-and-zero-code-instrumentation), [OTEL variables, OTLP, Tempo and the collector](./concepts.md#otel-environment-variables-otlp-tempo-and-the-collector), [correlating logs and traces](./concepts.md#correlating-logs-and-traces).
+
 Logs tell you *what* happened. Metrics tell you *trends*. **Tracing tells you *where* time was spent.**
 
 ## 1. The Theory: Spans and Traces

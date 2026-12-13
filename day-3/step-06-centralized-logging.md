@@ -1,5 +1,7 @@
 # Step 6 – Centralized Logging
 
+> Background: [log shipping: Fluent Bit, Loki and LogQL](./concepts.md#log-shipping-fluent-bit-loki-and-logql), [structured logging](./concepts.md#structured-logging), [correlating logs and traces](./concepts.md#correlating-logs-and-traces).
+
 ## 1. The Problem with `kubectl logs`
 
 `kubectl logs -f my-pod` works great for one pod. But what happens at scale?

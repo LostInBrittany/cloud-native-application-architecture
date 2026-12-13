@@ -14,6 +14,21 @@ At the end of this day, you should be able to:
 
 Day 3 helps you move from "It runs on my machine" to "It runs in production and I know what it's doing".
 
+> New to these ideas? Read [concepts.md](./concepts.md) first.
+
+### Concepts you'll meet today
+
+Each one is explained in [concepts.md](./concepts.md):
+
+* [Ingress and Ingress controllers](./concepts.md#ingress-and-ingress-controllers), [Gateway API: GatewayClass, Gateway and HTTPRoute](./concepts.md#gateway-api-gatewayclass-gateway-and-httproute), [path rewriting with URLRewrite](./concepts.md#path-rewriting-with-urlrewrite), [ingress-nginx retirement and Traefik on k3s](./concepts.md#ingress-nginx-retirement-and-traefik-on-k3s)
+* [Cascading failure and graceful degradation](./concepts.md#cascading-failure-and-graceful-degradation), [timeouts and overall deadlines](./concepts.md#timeouts-and-overall-deadlines)
+* [Retries, exponential backoff and jitter](./concepts.md#retries-exponential-backoff-and-jitter), [idempotency](./concepts.md#idempotency), [retry amplification](./concepts.md#retry-amplification), [circuit breakers (concept only)](./concepts.md#circuit-breakers-concept-only)
+* [Correlation IDs](./concepts.md#correlation-ids), [monitoring, observability and the three pillars](./concepts.md#monitoring-observability-and-the-three-pillars)
+* [Structured logging](./concepts.md#structured-logging), [log shipping: Fluent Bit, Loki and LogQL](./concepts.md#log-shipping-fluent-bit-loki-and-logql)
+* [Metric types: counter, gauge, histogram](./concepts.md#metric-types-counter-gauge-histogram), [RED and USE](./concepts.md#red-and-use), [label cardinality](./concepts.md#label-cardinality), [Prometheus: scraping and PromQL basics](./concepts.md#prometheus-scraping-and-promql-basics)
+* [Traces and spans](./concepts.md#traces-and-spans), [context propagation and traceparent](./concepts.md#context-propagation-and-traceparent), [OpenTelemetry: API, SDK and zero-code instrumentation](./concepts.md#opentelemetry-api-sdk-and-zero-code-instrumentation), [OTEL environment variables, OTLP, Tempo and the collector](./concepts.md#otel-environment-variables-otlp-tempo-and-the-collector), [correlating logs and traces](./concepts.md#correlating-logs-and-traces)
+* [A debugging methodology](./concepts.md#a-debugging-methodology)
+
 ## Context
 
 In Day 1 and 2, we focused on *deployment* and *platform primitives*.

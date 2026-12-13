@@ -1,5 +1,7 @@
 # Step 1 – Ingress and Gateway API
 
+> Background: [Ingress and Ingress controllers](./concepts.md#ingress-and-ingress-controllers), [Gateway API](./concepts.md#gateway-api-gatewayclass-gateway-and-httproute), [path rewriting with URLRewrite](./concepts.md#path-rewriting-with-urlrewrite), [ingress-nginx retirement and Traefik on k3s](./concepts.md#ingress-nginx-retirement-and-traefik-on-k3s).
+
 Before diving into complex resilience patterns, we need a reliable way to expose our services.
 Up to now, we've experimented with `kubectl port-forward` or simple LoadBalancers. In a real platform, we put a **reverse proxy** at the edge of the cluster.
 

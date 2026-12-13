@@ -1,5 +1,7 @@
 # Step 9 – Debugging Distributed Applications
 
+> Background: [a debugging methodology](./concepts.md#a-debugging-methodology).
+
 ## "It works on my machine"
 
 One of the most frustrating phrases in software engineering. But in Kubernetes, it's even more complex because "your machine" is actually:

@@ -1,5 +1,7 @@
 # Step 2 – Graceful Degradation & Timeouts
 
+> Background: [cascading failure and graceful degradation](./concepts.md#cascading-failure-and-graceful-degradation), [timeouts and overall deadlines](./concepts.md#timeouts-and-overall-deadlines).
+
 ## The Fallacy of the Happy Path
 
 In a monolith, a function call is fast and reliable.

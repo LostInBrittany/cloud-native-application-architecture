@@ -1,5 +1,7 @@
 # Step 4 – Retry Strategies & Backoff
 
+> Background: [retries, backoff and jitter](./concepts.md#retries-exponential-backoff-and-jitter), [idempotency](./concepts.md#idempotency), [retry amplification](./concepts.md#retry-amplification), [circuit breakers](./concepts.md#circuit-breakers-concept-only), [timeouts and deadlines](./concepts.md#timeouts-and-overall-deadlines).
+
 ## "Network glitches happen"
 
 Sometimes a request fails simply due to a temporary packet loss, a GC pause, or a route update.

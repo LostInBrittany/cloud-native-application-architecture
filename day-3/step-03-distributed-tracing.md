@@ -1,5 +1,7 @@
 # Step 3 – Distributed Tracing (The Manual Way)
 
+> Background: [correlation IDs](./concepts.md#correlation-ids), [structured logging](./concepts.md#structured-logging).
+
 ## "Where did my request die?"
 
 In a microservices architecture, a single user action might trigger calls to 5 different services.

@@ -1,5 +1,7 @@
 # Step 5 – The Three Pillars of Observability
 
+> Background: [monitoring, observability and the three pillars](./concepts.md#monitoring-observability-and-the-three-pillars).
+
 ## Why "Monitoring" is not enough
 
 *   **Monitoring** tells you **that** the system is failing ("CPU is high", "Error rate is 5%"). It is about the *known knowns*.
