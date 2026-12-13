@@ -66,6 +66,8 @@ If `kubectl` is missing, install it using the **official Kubernetes documentatio
 
 ## 3. `k3d` (k3s in Docker)
 
+> Background: [k3s, k3d and real clusters](./concepts.md#k3s-k3d-and-real-clusters)
+
 We use **k3d** to run Kubernetes locally inside Docker containers. It wraps **k3s**, a lightweight, CNCF-certified Kubernetes distribution.
 
 Why `k3d`:

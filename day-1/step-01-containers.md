@@ -176,6 +176,8 @@ About the PID: every container runs in its **own PID namespace**. The PID that `
 
 ## Key Concepts Illustrated
 
+> Background: [Image vs container](./concepts.md#image-vs-container), [Immutability](./concepts.md#immutability), [Layers and build caching](./concepts.md#layers-and-build-caching), [Tags vs digests](./concepts.md#tags-vs-digests), [Configuration outside the image](./concepts.md#configuration-outside-the-image), [Containers and isolation](./concepts.md#containers-and-isolation)
+
 This step demonstrates several fundamental cloud native ideas:
 
 ### Image vs Container

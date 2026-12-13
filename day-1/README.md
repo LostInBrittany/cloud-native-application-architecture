@@ -14,6 +14,23 @@ At the end of this day, you should be able to:
 Day 1 is about **foundations**.
 We deliberately move slowly to ensure everyone starts from a solid and shared base.
 
+> New to these ideas? Read [concepts.md](./concepts.md) first.
+
+### Concepts you'll meet today
+
+Each one is explained in [concepts.md](./concepts.md):
+
+* [Containers and isolation](./concepts.md#containers-and-isolation)
+* [Image vs container](./concepts.md#image-vs-container), [layers and build caching](./concepts.md#layers-and-build-caching), [tags vs digests](./concepts.md#tags-vs-digests)
+* [Immutability](./concepts.md#immutability) and [configuration outside the image](./concepts.md#configuration-outside-the-image)
+* [Ephemeral filesystem and logs on stdout](./concepts.md#ephemeral-filesystem-and-logs-on-stdout)
+* [k3s, k3d and real clusters](./concepts.md#k3s-k3d-and-real-clusters) and [getting local images into the cluster](./concepts.md#getting-local-images-into-the-cluster)
+* [Desired state and the reconciliation loop](./concepts.md#desired-state-and-the-reconciliation-loop)
+* [Pods](./concepts.md#pods), [Deployments and ReplicaSets](./concepts.md#deployments-and-replicasets), [labels and selectors](./concepts.md#labels-and-selectors)
+* [Services and EndpointSlices](./concepts.md#services-and-endpointslices), [cluster DNS and service discovery](./concepts.md#cluster-dns-and-service-discovery)
+* [ClusterIP vs LoadBalancer, and host ports](./concepts.md#clusterip-vs-loadbalancer-and-host-ports)
+* [Horizontal scaling and statelessness](./concepts.md#horizontal-scaling-and-statelessness) and [connection-level load balancing](./concepts.md#connection-level-load-balancing)
+
 ---
 
 ## Context

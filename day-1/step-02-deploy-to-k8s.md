@@ -18,6 +18,8 @@ We still keep the system simple: one service, one replica, no database.
 
 ## What We Are Doing
 
+> Background: [Desired state and the reconciliation loop](./concepts.md#desired-state-and-the-reconciliation-loop), [Pods](./concepts.md#pods), [Deployments and ReplicaSets](./concepts.md#deployments-and-replicasets), [Labels and selectors](./concepts.md#labels-and-selectors), [Services and EndpointSlices](./concepts.md#services-and-endpointslices)
+
 So far, you ran `echo-service` with `docker run`.
 
 Now we run it **inside Kubernetes**. The application does not change – only the execution environment changes.
@@ -31,6 +33,8 @@ Important mental model:
 ---
 
 ## Step 2.1 – Ensure the Image Is Available to the Cluster
+
+> Background: [Getting local images into the cluster](./concepts.md#getting-local-images-into-the-cluster)
 
 With `k3d`, Kubernetes runs inside Docker containers.
 Your cluster will **not automatically see images** you built locally unless you:
@@ -178,6 +182,8 @@ kubectl get all -l app=echo-service
 
 ## Step 2.4 – Access the Service
 
+> Background: [ClusterIP vs LoadBalancer, and host ports](./concepts.md#clusterip-vs-loadbalancer-and-host-ports)
+
 Inside Kubernetes, Pods and Services are reachable **inside the cluster network**.
 To reach one from your laptop, you need to expose it. Because `echo-service` is a `LoadBalancer` Service and the cluster was created with `-p "8080:8080@loadbalancer"`, it is already available on your machine.
 
@@ -222,6 +228,8 @@ This is your first “distributed system feeling”:
 ---
 
 ## Step 2.5 – Debug Like an Engineer
+
+> Background: [Ephemeral filesystem and logs on stdout](./concepts.md#ephemeral-filesystem-and-logs-on-stdout)
 
 ### View logs
 
@@ -342,6 +350,8 @@ If you are short on time, skip them without regret.
 
 ### Optional Step A – Scaling the Application (Replicas)
 
+> Background: [Horizontal scaling and statelessness](./concepts.md#horizontal-scaling-and-statelessness)
+
 #### Goal
 
 Observe what happens when the **same application** runs multiple times at once.
@@ -427,6 +437,8 @@ Ask yourself:
 ---
 
 ### Optional Step B – Load Balancing Inside Kubernetes
+
+> Background: [Connection-level load balancing](./concepts.md#connection-level-load-balancing)
 
 #### Goal
 
