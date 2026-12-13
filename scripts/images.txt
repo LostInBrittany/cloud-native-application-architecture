@@ -1,0 +1,17 @@
+# Third-party images pulled by the course (one per line, pinned).
+# Used by scripts/prepull.sh. Lines starting with # are ignored.
+# Every image below has an arm64 variant (checked with docker manifest inspect).
+node:26-alpine
+php:8.5-cli-alpine
+nginx:1.29-alpine
+busybox:1.37
+traefik/whoami:v1.11.0
+curlimages/curl:8.24.0
+registry.k8s.io/kubectl:v1.37.3
+rancher/k3s:v1.37.3-k3s1
+ghcr.io/k3d-io/k3d-proxy:5.9.0
+ghcr.io/k3d-io/k3d-tools:5.9.0
+# Not listed: ghcr.io/clevercloud/test-pod-prime-numbers and test-pod-memory-grabber
+# (amd64 only; build-all.sh builds prime-numbers and memory-grabber locally instead).
+# Day 3 / Day 4 Helm chart images (Grafana stack, etc.) are added once the chart
+# versions are pinned.

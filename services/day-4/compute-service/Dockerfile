@@ -1,4 +1,4 @@
-FROM node:24-alpine
+FROM node:26-alpine
 
 # Create app directory
 WORKDIR /app
@@ -7,19 +7,16 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies
-RUN npm install --omit=dev
+RUN npm ci --omit=dev
 
 # Copy application code
 COPY server.js ./
 
-# Change ownership to node user
-RUN chown -R node:node /app
+# Expose port
+EXPOSE 8080
 
 # Run as non-root user
 USER node
-
-# Expose port
-EXPOSE 8080
 
 # Start the application
 CMD ["node", "server.js"]
