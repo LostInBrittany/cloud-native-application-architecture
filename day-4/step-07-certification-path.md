@@ -2,55 +2,72 @@
 
 ## Overview
 
-You've completed a comprehensive cloud native architecture module. This guide will help you continue your learning journey with certifications, resources, and practical next steps.
+You've completed a comprehensive cloud native architecture module. This page helps you continue with certifications, resources and practical next steps.
+
+**A note on facts.** Prices, validity periods and exam versions change. The figures below were checked on the official Linux Foundation and CNCF pages on **13 December 2026**. Before you buy anything, check the official page again. Where we could not verify a detail, this page says "check the official page" instead of guessing.
 
 ---
 
 ## 1. Kubernetes Certifications
 
-### 1.1 CKAD (Certified Kubernetes Application Developer)
+All hands-on exams below are online, proctored and performance-based: you work in a real terminal, not a multiple-choice form.
 
-**Best first certification for developers.**
+### 1.1 KCNA (Kubernetes and Cloud Native Associate) – the recommended first step
+
+**The realistic first certification after this course.**
+
+- **Type:** online, proctored, multiple choice
+- **Duration:** 90 minutes
+- **Cost:** $250 USD (the page lists a free retake)
+- **Validity:** check the official page
+
+Domains: Kubernetes fundamentals, container orchestration, cloud native application delivery, cloud native architecture. It validates the concepts you just practised, without the exam-time pressure of a terminal.
+
+**Go further:** [CNCF KCNA page](https://www.cncf.io/training/certification/kcna/), [Linux Foundation KCNA page](https://training.linuxfoundation.org/certification/kubernetes-and-cloud-native-associate-kcna/)
+
+### 1.2 CKAD (Certified Kubernetes Application Developer)
+
+**The natural hands-on step for developers.**
 
 **What it covers:**
 - Core concepts (Pods, Deployments, Services)
 - Configuration (ConfigMaps, Secrets, SecurityContexts)
 - Multi-container Pods
-- Observability (Probes, Logging, Monitoring)
-- Pod Design (Labels, Selectors, Jobs, CronJobs)
-- Services & Networking (NetworkPolicies, Ingress)
+- Observability (probes, logging, monitoring)
+- Pod design (labels, selectors, Jobs, CronJobs)
+- Services and networking (NetworkPolicies, Gateway API / Ingress)
 
-**Format:**
+**Format (checked 2026-12-13):**
 - **Duration:** 2 hours
-- **Type:** Performance-based (hands-on terminal)
-- **Passing score:** 66%
-- **Cost:** $395 USD (includes one free retake)
-- **Validity:** 3 years
+- **Cost:** $445 USD for the exam, with one retake included
+- **Validity:** 2 years
+- **Exam version:** based on Kubernetes v1.37
+- **Prerequisites:** none
+- Passing scores and the exact curriculum change; read them on the official page and in the curriculum repository.
 
-**Why CKAD first?**
-- ✅ Aligns with this module's content (application-focused)
-- ✅ Practical, hands-on exam (no multiple choice)
-- ✅ Validates real-world skills
-- ✅ Recognized by employers globally
+**Why start here as a developer?**
+- It matches this module's content (application-focused)
+- It is practical and hands-on
+- It is recognised by employers
 
-**Preparation time:** 4-8 weeks of focused study (if you completed this module)
+**Preparation time:** several weeks of focused practice, depending on your experience.
 
-**Official resources:**
-- [CNCF CKAD Exam](https://www.cncf.io/certification/ckad/)
-- [Kubernetes Documentation](https://kubernetes.io/docs/)
-- [CKAD Curriculum](https://github.com/cncf/curriculum)
+**Go further:**
+- [Linux Foundation CKAD page](https://training.linuxfoundation.org/certification/certified-kubernetes-application-developer-ckad/)
+- [CKAD curriculum](https://github.com/cncf/curriculum)
+- [Kubernetes documentation](https://kubernetes.io/docs/) (allowed during the exam, check the official candidate handbook for the exact rules)
 
 **Practice platforms:**
-- [Killer.sh](https://killer.sh/) - Realistic exam simulator (included with registration)
-- [KodeKloud CKAD Course](https://kodekloud.com/courses/certified-kubernetes-application-developer-ckad/)
-- [A Cloud Guru CKAD](https://acloudguru.com/course/certified-kubernetes-application-developer-ckad)
+- [Killer.sh](https://killer.sh/) – exam simulator (check the exam page to see whether a session is included with your registration)
+- [KodeKloud](https://kodekloud.com/)
+- [Pluralsight](https://www.pluralsight.com/) (A Cloud Guru is now part of Pluralsight)
 
 **Exam tips:**
-1. **Speed matters:** You have ~3 minutes per question
-2. **Use kubectl shortcuts:** Aliases, imperative commands, `--dry-run=client -o yaml`
-3. **Bookmark docs:** You can use kubernetes.io during the exam
-4. **Practice time management:** Do easy questions first, flag hard ones
-5. **Know vim basics:** You'll be editing YAML in the terminal
+1. **Speed matters:** you have only a few minutes per task
+2. **Use kubectl shortcuts:** aliases, imperative commands, `--dry-run=client -o yaml`
+3. **Know the docs:** practise finding things on kubernetes.io quickly
+4. **Manage time:** do the easy tasks first, flag the hard ones
+5. **Know vim basics:** you edit YAML in the terminal
 
 **Key skills to master:**
 ```bash
@@ -61,7 +78,7 @@ kubectl expose deployment web --port=80 --target-port=8080 --type=ClusterIP
 
 # Quick edits
 kubectl edit deployment web
-kubectl set image deployment/web nginx=nginx:1.21
+kubectl set image deployment/web nginx=nginx:1.29-alpine
 
 # Debugging
 kubectl describe pod mypod
@@ -77,455 +94,338 @@ export do="--dry-run=client -o yaml"
 
 ---
 
-### 1.2 CKA (Certified Kubernetes Administrator)
+### 1.3 CKA (Certified Kubernetes Administrator)
 
 **For platform engineers and SREs.**
 
 **What it covers:**
-- Cluster architecture, installation & configuration
-- Workloads & scheduling
-- Services & networking
+- Cluster architecture, installation and configuration
+- Workloads and scheduling
+- Services and networking
 - Storage
 - Troubleshooting
-- **Cluster maintenance** (upgrades, backups, etcd)
+- Cluster maintenance (upgrades, etcd backups)
 
-**Format:**
+**Format (checked 2026-12-13):**
 - **Duration:** 2 hours
-- **Type:** Performance-based
-- **Passing score:** 66%
-- **Cost:** $395 USD (includes one free retake)
+- **Cost:** $445 USD for the exam, with one retake included
+- **Validity:** 2 years
+- **Exam version:** based on Kubernetes v1.37
+- **Prerequisites:** none
 
 **When to take CKA:**
-- You want to manage Kubernetes clusters (not just deploy apps)
-- You're interested in platform/infrastructure roles
-- You need to understand cluster internals
+- You want to manage clusters, not just deploy applications
+- You are interested in platform or infrastructure roles
 
-**Key differences from CKAD:**
-- More focus on cluster administration (etcd, kubeadm, networking)
-- Less focus on application patterns
-- Requires deeper understanding of Kubernetes architecture
+**Key differences from CKAD:** more cluster administration (etcd, kubeadm, networking), less application design.
 
-**Preparation resources:**
-- [Kubernetes The Hard Way](https://github.com/kelseyhightower/kubernetes-the-hard-way) - Build a cluster from scratch
-- [KodeKloud CKA Course](https://kodekloud.com/courses/certified-kubernetes-administrator-cka/)
+**Go further:**
+- [Linux Foundation CKA page](https://training.linuxfoundation.org/certification/certified-kubernetes-administrator-cka/)
+- [Kubernetes The Hard Way](https://github.com/kelseyhightower/kubernetes-the-hard-way)
 
 ---
 
-### 1.3 CKS (Certified Kubernetes Security Specialist)
+### 1.4 CKS (Certified Kubernetes Security Specialist)
 
 **Advanced security certification.**
 
-**Prerequisites:** Must have valid CKA certification
+**Prerequisite:** you must have passed the CKA before attempting CKS (stated on the official page).
 
 **What it covers:**
-- Cluster setup (CIS benchmarks, security hardening)
-- Cluster hardening (RBAC, ServiceAccounts, NetworkPolicies)
-- System hardening (AppArmor, Seccomp, kernel hardening)
-- Minimize microservice vulnerabilities (SecurityContexts, Pod Security Standards)
+- Cluster setup and hardening (CIS benchmarks, RBAC, ServiceAccounts, NetworkPolicies)
+- System hardening (AppArmor, seccomp)
+- Minimising microservice vulnerabilities (SecurityContexts, Pod Security Standards)
 - Supply chain security (image scanning, signing)
-- Monitoring, logging, runtime security (Falco, audit logs)
+- Monitoring, logging and runtime security (Falco, audit logs)
 
-**Format:**
+Much of the Day 4 hardening, RBAC and NetworkPolicy work is a first taste of this domain.
+
+**Format (checked 2026-12-13):**
 - **Duration:** 2 hours
-- **Type:** Performance-based
-- **Passing score:** 67%
-- **Cost:** $395 USD
+- **Cost:** $445 USD for the exam
+- **Validity:** 2 years
+- **Exam version:** based on Kubernetes v1.37
 
-**When to take CKS:**
-- You have CKA and 6+ months of Kubernetes experience
-- You're responsible for securing production clusters
-- You want to specialize in cloud native security
+**Go further:** [Linux Foundation CKS page](https://training.linuxfoundation.org/certification/certified-kubernetes-security-specialist/)
 
 ---
 
-### 1.4 Certification Comparison
+### 1.5 KCSA (Kubernetes and Cloud Native Security Associate)
 
-| Cert | Focus | Difficulty | Best For | Prerequisites |
-|------|-------|------------|----------|---------------|
-| **CKAD** | Application development | ⭐⭐⭐ | Developers | None |
-| **CKA** | Cluster administration | ⭐⭐⭐⭐ | Platform engineers, SREs | None |
-| **CKS** | Security | ⭐⭐⭐⭐⭐ | Security engineers | Valid CKA |
+A multiple-choice, entry-level security exam.
 
-**Recommended path for developers:**
-1. **CKAD** (start here after this module)
-2. **CKA** (if you want to understand cluster operations)
-3. **CKS** (if you specialize in security)
+- **Duration:** 90 minutes, online, proctored
+- **Cost:** $250 USD (checked 2026-12-13)
+- **Validity:** 2 years
 
-**Recommended path for platform/ops:**
-1. **CKA** (start here)
-2. **CKAD** (to understand application perspective)
-3. **CKS** (for security specialization)
+A sensible companion to KCNA, and a stepping stone towards CKS.
+
+**Go further:** [Linux Foundation KCSA page](https://training.linuxfoundation.org/certification/kubernetes-and-cloud-native-security-associate-kcsa/)
 
 ---
 
-## 2. Other Relevant Certifications
+### 1.6 CKNE (Certified Kubernetes Network Engineer) – new
 
-### 2.1 Cloud Provider Certifications
+CKNE is the newest Kubernetes-track exam, focused on networking for Kubernetes and cloud native platforms. It became available in November 2026.
 
-**AWS:**
-- **AWS Certified Solutions Architect – Associate**
-  - Good foundation for cloud architecture
-  - Covers EKS (Elastic Kubernetes Service)
-  - $150 USD
+- **Format:** online, proctored, performance-based, 120 minutes
+- **Cost:** $445 USD with one reattempt included (CNCF page, checked 2026-12-13)
+- **Validity and exam Kubernetes version:** not stated on the CNCF page; check the official page
 
-**Google Cloud:**
-- **Google Cloud Professional Cloud Architect**
-  - Strong Kubernetes focus (GKE)
-  - Covers cloud native patterns
-  - $200 USD
+**Go further:** [CNCF CKNE page](https://www.cncf.io/training/certification/ckne/)
 
-**Azure:**
-- **Azure Solutions Architect Expert**
-  - Covers AKS (Azure Kubernetes Service)
-  - $165 USD
+---
+
+### 1.7 Certification Comparison
+
+| Cert | Focus | Format | Cost (USD, exam only) | Prerequisites |
+|------|-------|--------|-----------------------|---------------|
+| **KCNA** | Cloud native fundamentals | Multiple choice | $250 | None |
+| **KCSA** | Security fundamentals | Multiple choice | $250 | None |
+| **CKAD** | Application development | Hands-on | $445 | None |
+| **CKA** | Cluster administration | Hands-on | $445 | None |
+| **CKS** | Security | Hands-on | $445 | Passed CKA |
+| **CKNE** | Networking | Hands-on | $445 | Check the official page (CNCF recommends CKA-level knowledge) |
+
+**Suggested path for developers:** KCNA, then CKAD, then CKA, then CKS if you specialise in security.
+
+**Suggested path for platform and operations:** KCNA, then CKA, then CKAD, then CKS or CKNE depending on your focus.
+
+---
+
+## 2. Kubestronaut and Golden Kubestronaut
+
+CNCF recognises people who hold a set of certifications at the same time.
+
+- **Kubestronaut:** the six Kubernetes-track certifications: CKA, CKAD, CKS, KCNA, KCSA and CKNE.
+- **Change from 15 February 2027:** according to the official programme page, CKNE becomes required for Kubestronaut (and for Golden Kubestronaut) from that date. If you plan to apply, check the page for how this affects people who already hold the status.
+- **Golden Kubestronaut:** all Kubestronaut certifications, plus PCA, ICA, CCA, CAPA, CGOA, CBA, OTCA, KCA, CNPA, CNPE and the Linux Foundation's LFCS. The page says new CNCF certifications are added to the Golden requirements as they are introduced.
+
+These are long-term goals, not something to aim at right after this course.
+
+**Go further:**
+- [Kubestronaut and Golden Kubestronaut programmes (Linux Foundation)](https://training.linuxfoundation.org/resources/kubestronaut-program/)
+- [CNCF Kubestronaut FAQ](https://www.cncf.io/training/kubestronaut/kubestronaut-faq/)
+
+---
+
+## 3. Other Relevant Certifications
+
+### 3.1 Cloud Provider Certifications
+
+Each major cloud has certifications that cover its managed Kubernetes (EKS, GKE, AKS): AWS (for example Solutions Architect), Google Cloud (for example Professional Cloud Architect) and Microsoft Azure (for example Azure Solutions Architect Expert). Prices and exam codes change often, so check each provider's official certification page.
 
 **When to pursue cloud certs:**
-- Your organization uses a specific cloud provider
-- You want to understand managed Kubernetes (EKS, GKE, AKS)
+- Your organisation uses a specific cloud provider
+- You want to understand managed Kubernetes
 - You need broader cloud architecture knowledge
 
 ---
 
-### 2.2 Specialized Cloud Native Certifications
+### 3.2 Specialised Cloud Native Certifications
 
-**Prometheus Certified Associate (PCA)**
-- Focus: Monitoring and observability
-- Cost: $250 USD
-- Good for: SREs, platform engineers
+Beyond the Kubernetes track, CNCF and the Linux Foundation offer exams for individual projects and practices:
 
-**Istio Certified Associate (ICA)**
-- Focus: Service mesh
-- Cost: $250 USD
-- Good for: Advanced networking, microservices architects
+- **PCA** (Prometheus Certified Associate): monitoring and observability
+- **ICA** (Istio Certified Associate): service mesh
+- **CGOA** (GitOps Certified Associate): GitOps practices (Argo CD, Flux). It is a paid, multiple-choice exam: $250 USD according to the CNCF page, checked 2026-12-13. It is **not** free.
+- **OTCA** (OpenTelemetry Certified Associate): the telemetry standard you used on Day 3
+- **CNPA** (Certified Cloud Native Platform Associate): platform engineering, entry level. Check the official page for price and format.
+- **CNPE** (Certified Cloud Native Platform Engineer): advanced, performance-based, 120 minutes, $445 USD with one retake (CNCF page, checked 2026-12-13). Targets experienced platform engineers; its domains include GitOps, platform APIs, observability and security.
 
-**GitOps Certified Associate**
-- Focus: GitOps practices (ArgoCD, Flux)
-- Cost: Free (currently)
-- Good for: DevOps engineers, platform teams
+**Go further:**
+- [CNCF certification catalogue](https://www.cncf.io/training/certification/)
+- [CNCF CGOA page](https://www.cncf.io/training/certification/cgoa/)
+- [CNCF CNPE page](https://www.cncf.io/training/certification/cnpe/)
+
+### 3.3 AI-related certifications
+
+CNCF is growing its AI offering, but as of 13 December 2026 we found no official page for an AI-specific *personal* certification exam with a published date or price. Treat any announced AI exam as "announced" until the CNCF and Linux Foundation certification pages list it. Don't confuse it with the **Certified Kubernetes AI Conformance** programme, which certifies *platforms*, not people.
+
+**Go further:**
+- [CNCF certification catalogue](https://www.cncf.io/training/certification/) (check for new AI exams)
+- [Kubernetes AI Conformance programme](https://github.com/cncf/k8s-ai-conformance)
 
 ---
 
-## 3. Books & Reading
+## 4. Books & Reading
 
-### 3.1 Kubernetes Fundamentals
+### 4.1 Kubernetes Fundamentals
 
-**"Kubernetes Up & Running" by Kelsey Hightower, Brendan Burns, Joe Beda**
-- ✅ Best introduction to Kubernetes
-- ✅ Written by Kubernetes creators
-- ✅ Practical, hands-on examples
-- 📖 ~300 pages
+**"Kubernetes: Up & Running" by Kelsey Hightower, Brendan Burns, Joe Beda**
+- Practical, hands-on introduction
 
 **"Kubernetes in Action" by Marko Lukša**
-- ✅ Comprehensive deep dive
-- ✅ Excellent explanations of internals
-- ✅ Good for CKAD/CKA prep
-- 📖 ~900 pages
+- Comprehensive deep dive, with good explanations of internals
 
 **"The Kubernetes Book" by Nigel Poulton**
-- ✅ Concise and practical
-- ✅ Great for beginners
-- ✅ Regularly updated
-- 📖 ~200 pages
+- Concise and practical, regularly updated
 
 ---
 
-### 3.2 Cloud Native Architecture
+### 4.2 Cloud Native Architecture
 
 **"Building Microservices" by Sam Newman**
-- ✅ Essential microservices patterns
-- ✅ Covers distributed systems challenges
-- ✅ Practical trade-offs and decisions
-- 📖 ~400 pages
+- Microservices patterns and trade-offs
 
 **"Designing Data-Intensive Applications" by Martin Kleppmann**
-- ✅ Deep dive into distributed systems
-- ✅ Covers consistency, replication, partitioning
-- ✅ Essential for understanding production systems
-- 📖 ~600 pages
-- ⚠️ Advanced, but worth it
+- Distributed systems: consistency, replication, partitioning (advanced, but worth it)
 
 **"Cloud Native Patterns" by Cornelia Davis**
-- ✅ Patterns for cloud native applications
-- ✅ Covers resilience, observability, deployment
-- ✅ Aligns well with this module
-- 📖 ~400 pages
+- Resilience, observability and deployment patterns
 
 ---
 
-### 3.3 Observability & SRE
+### 4.3 Observability & SRE
 
 **"Observability Engineering" by Charity Majors, Liz Fong-Jones, George Miranda**
-- ✅ Modern observability practices
-- ✅ OpenTelemetry, distributed tracing
-- ✅ Practical guidance for production
-- 📖 ~300 pages
+- Modern observability practice
 
 **"Site Reliability Engineering" (Google SRE Book)**
-- ✅ Free online: [sre.google/sre-book/table-of-contents/](https://sre.google/sre-book/table-of-contents/)
-- ✅ Foundational SRE concepts
-- ✅ SLIs, SLOs, error budgets
-- 📖 ~500 pages
+- Free online: [sre.google/sre-book/table-of-contents/](https://sre.google/sre-book/table-of-contents/)
 
 **"The Site Reliability Workbook" (Google)**
-- ✅ Free online: [sre.google/workbook/table-of-contents/](https://sre.google/workbook/table-of-contents/)
-- ✅ Practical SRE implementation
-- ✅ Real-world case studies
+- Free online: [sre.google/workbook/table-of-contents/](https://sre.google/workbook/table-of-contents/)
 
 ---
 
-### 3.4 Security
+### 4.4 Security
 
-**"Kubernetes Security" by Liz Rice, Michael Hausenblas**
-- ✅ Comprehensive security guide
-- ✅ Good for CKS prep
-- ✅ Covers RBAC, NetworkPolicies, Pod Security
-- 📖 ~200 pages
-
+**"Kubernetes Security and Observability" by Brendan Creane and Amit Gupta**
 **"Container Security" by Liz Rice**
-- ✅ Container security fundamentals
-- ✅ Covers namespaces, cgroups, capabilities
-- ✅ Practical hardening techniques
-- 📖 ~200 pages
+- Container fundamentals: namespaces, cgroups, capabilities
 
 ---
 
-## 4. Online Courses & Platforms
+## 5. Online Courses & Platforms
 
-### 4.1 Interactive Learning
+### 5.1 Interactive Learning
 
-**KodeKloud**
-- [kodekloud.com](https://kodekloud.com/)
-- ✅ Best hands-on labs for CKAD/CKA
-- ✅ Built-in terminal environments
-- ✅ Excellent for exam prep
-- 💰 ~$20/month
+- **KodeKloud** – [kodekloud.com](https://kodekloud.com/): labs and courses for CKAD, CKA and CKS
+- **Pluralsight** – [pluralsight.com](https://www.pluralsight.com/): technical courses and skill assessments (it now includes the former A Cloud Guru content)
+- **Linux Foundation Training** – [training.linuxfoundation.org](https://training.linuxfoundation.org/): official courses and exam bundles
 
-**A Cloud Guru**
-- [acloudguru.com](https://acloudguru.com/)
-- ✅ Comprehensive Kubernetes courses
-- ✅ Cloud provider certifications
-- ✅ Hands-on labs
-- 💰 ~$35/month
+Subscription prices change; check each site.
 
-**Pluralsight**
-- [pluralsight.com](https://pluralsight.com/)
-- ✅ Deep technical courses
-- ✅ Skill assessments
-- 💰 ~$30/month
+### 5.2 Free Resources
+
+- **Kubernetes tutorials** – [kubernetes.io/docs/tutorials/](https://kubernetes.io/docs/tutorials/)
+- **CNCF YouTube channel** – [youtube.com/@cncf](https://www.youtube.com/@cncf): KubeCon talks and project deep dives
+- **Kubernetes Podcast from Google** – [kubernetespodcast.com](https://kubernetespodcast.com/)
 
 ---
 
-### 4.2 Free Resources
+## 6. Hands-On Practice
 
-**Kubernetes Official Tutorials**
-- [kubernetes.io/docs/tutorials/](https://kubernetes.io/docs/tutorials/)
-- ✅ Free, authoritative
-- ✅ Covers all core concepts
+### 6.1 Practice Environments
 
-**CNCF YouTube Channel**
-- [youtube.com/@cncf](https://www.youtube.com/@cncf)
-- ✅ KubeCon talks
-- ✅ Project deep dives
-- ✅ Community updates
+- **Killercoda** – [killercoda.com](https://killercoda.com/): free browser-based scenarios, no installation
+- **k3d / minikube / kind (local):** run Kubernetes on your laptop. This module used k3d, and it is the best option for deep learning.
 
-**Kubernetes Podcast from Google**
-- [kubernetespodcast.com](https://kubernetespodcast.com/)
-- ✅ Weekly episodes
-- ✅ Interviews with maintainers
-- ✅ News and updates
-
----
-
-## 5. Hands-On Practice
-
-### 5.1 Practice Environments
-
-**Killercoda (formerly Katacoda)**
-- [killercoda.com](https://killercoda.com/)
-- ✅ Free interactive scenarios
-- ✅ Browser-based Kubernetes clusters
-- ✅ No installation required
-
-**Play with Kubernetes**
-- [labs.play-with-k8s.com](https://labs.play-with-k8s.com/)
-- ✅ Free 4-hour sessions
-- ✅ Real Kubernetes clusters
-- ✅ Great for quick experiments
-
-**Minikube / k3d / kind (Local)**
-- ✅ Run Kubernetes on your laptop
-- ✅ This module used k3d
-- ✅ Best for deep learning
-
----
-
-### 5.2 Practice Projects
+### 6.2 Practice Projects
 
 **Build a complete application:**
-1. **Multi-tier app** (frontend, backend, database)
-2. **CI/CD pipeline** (GitHub Actions, ArgoCD)
-3. **Observability stack** (Prometheus, Grafana, Loki, Tempo)
-4. **Security hardening** (NetworkPolicies, Pod Security, RBAC)
-5. **Autoscaling** (HPA, VPA, Cluster Autoscaler)
+1. A multi-tier app (frontend, backend, database)
+2. A CI/CD pipeline (GitHub Actions, then optionally Argo CD)
+3. An observability stack (OpenTelemetry, Prometheus, Grafana, Loki, Tempo)
+4. Security hardening (NetworkPolicies, Pod Security, RBAC)
+5. Autoscaling (HPA, and in-place resize or VPA)
 
 **Example project ideas:**
-- URL shortener (Redis + Node.js + React)
-- Task management app (PostgreSQL + Python + Vue.js)
-- Image processing service (S3 + Lambda + Kubernetes Jobs)
+- URL shortener (Redis + Node.js + a small frontend)
+- Task management app (PostgreSQL + any backend)
+- Image processing service (object storage + Kubernetes Jobs)
 
 ---
 
-## 6. Community & Networking
+## 7. Community & Networking
 
-### 6.1 Join the Community
+### 7.1 Join the Community
 
-**Kubernetes Slack**
-- [slack.k8s.io](https://slack.k8s.io/)
-- ✅ 170,000+ members
-- ✅ Channels: #kubernetes-users, #kubernetes-dev, #kubecon
+- **Kubernetes Slack** – [slack.k8s.io](https://slack.k8s.io/): channels such as #kubernetes-users
+- **CNCF Slack** – [slack.cncf.io](https://slack.cncf.io/): all CNCF projects
+- **Reddit** – [r/kubernetes](https://reddit.com/r/kubernetes): news, questions, discussions
 
-**CNCF Slack**
-- [slack.cncf.io](https://slack.cncf.io/)
-- ✅ All CNCF projects (Prometheus, Envoy, Jaeger, etc.)
+### 7.2 Conferences
 
-**Reddit**
-- [r/kubernetes](https://reddit.com/r/kubernetes)
-- ✅ 200,000+ members
-- ✅ News, questions, discussions
+**KubeCon + CloudNativeCon** is the main CNCF conference, held in several regions each year. Many talks are free on YouTube after the event, and scholarships are available. Check the official events page for dates and prices.
+
+- [CNCF events](https://events.linuxfoundation.org/)
+
+**Local meetups:** search [meetup.com](https://www.meetup.com/) for "Kubernetes" or "CNCF" plus your city, and look for your local Kubernetes and Cloud Native Community Group.
 
 ---
 
-### 6.2 Conferences
+## 8. Career Paths
 
-**KubeCon + CloudNativeCon**
-- ✅ Largest Kubernetes conference
-- ✅ 3x per year (North America, Europe, China)
-- ✅ Talks, workshops, networking
-- 💰 ~$1,000 (scholarships available)
-- 📺 Many talks free on YouTube after event
+### 8.1 Roles That Use Kubernetes
 
-**Local Meetups**
-- [meetup.com](https://www.meetup.com/) - Search "Kubernetes" + your city
-- ✅ Free networking
-- ✅ Local job opportunities
-- ✅ Learn from practitioners
+| Role | Focus | Useful certifications |
+|------|-------|-----------------------|
+| Application developer | Building cloud native applications | KCNA, CKAD |
+| DevOps engineer | CI/CD, automation, infrastructure as code | CKAD, CKA, CGOA |
+| Platform engineer | Internal developer platforms | CKA, CNPA, CNPE |
+| Site reliability engineer | Reliability, observability, incident response | CKA, PCA, OTCA |
+| Security engineer | Securing clusters and supply chain | KCSA, CKS |
+| Cloud architect | Designing cloud native systems | CKA, a cloud provider certification |
 
----
+We deliberately don't quote salaries: they vary by country, company and year. Use a current local source such as job postings.
 
-## 7. Career Paths
+### 8.2 Building Your Portfolio
 
-### 7.1 Roles That Use Kubernetes
-
-**Application Developer**
-- Focus: Building cloud native applications
-- Skills: CKAD, programming languages, CI/CD
-- Salary: $80k-$150k USD
-
-**DevOps Engineer**
-- Focus: CI/CD, automation, infrastructure as code
-- Skills: CKAD, CKA, GitOps, Terraform
-- Salary: $90k-$160k USD
-
-**Platform Engineer**
-- Focus: Building internal developer platforms
-- Skills: CKA, CKS, service mesh, observability
-- Salary: $100k-$180k USD
-
-**Site Reliability Engineer (SRE)**
-- Focus: Production reliability, observability, incident response
-- Skills: CKA, CKS, monitoring, distributed systems
-- Salary: $110k-$200k USD
-
-**Cloud Architect**
-- Focus: Designing cloud native systems
-- Skills: CKAD, CKA, cloud certifications, architecture patterns
-- Salary: $120k-$220k USD
+- **GitHub projects:** manifests, Kustomize overlays and Helm charts for real applications, with good READMEs
+- **Blog posts:** write about what you learned
+- **Contributions:** improve Kubernetes docs, answer questions, help in communities
 
 ---
 
-### 7.2 Building Your Portfolio
+## 9. Your Next 90 Days
 
-**GitHub Projects:**
-- ✅ Kubernetes manifests for real applications
-- ✅ Helm charts
-- ✅ Operators (if advanced)
-- ✅ Documentation and READMEs
-
-**Blog Posts:**
-- ✅ Write about what you learned
-- ✅ Explain complex topics simply
-- ✅ Share on dev.to, Medium, or your own site
-
-**Contributions:**
-- ✅ Contribute to Kubernetes docs
-- ✅ Answer questions on Stack Overflow
-- ✅ Help in Slack/Reddit communities
-
----
-
-## 8. Your Next 90 Days
-
-### Week 1-4: Solidify Fundamentals
+### Weeks 1-4: Solidify Fundamentals
 - [ ] Review this module's content
-- [ ] Practice all exercises again without looking at solutions
-- [ ] Set up a personal k3d cluster
+- [ ] Redo the exercises without looking at the solutions
+- [ ] Keep a personal k3d cluster
 - [ ] Deploy a simple 3-tier application
 
-### Week 5-8: CKAD Preparation
-- [ ] Enroll in KodeKloud CKAD course
-- [ ] Complete all practice labs
-- [ ] Take practice exams (aim for 80%+)
+### Weeks 5-8: Prepare for KCNA or CKAD
+- [ ] Choose KCNA for a concepts check, or go straight to CKAD
+- [ ] Complete the practice labs on your chosen platform
+- [ ] Take a practice exam
 - [ ] Master kubectl imperative commands
 
-### Week 9-12: Certification & Project
-- [ ] Schedule and take CKAD exam
+### Weeks 9-12: Certification & Project
+- [ ] Schedule and take the exam
 - [ ] Build a portfolio project (deploy to GitHub)
 - [ ] Write a blog post about your learning journey
-- [ ] Join Kubernetes Slack and introduce yourself
+- [ ] Join the Kubernetes Slack and introduce yourself
 
 ---
 
-## 9. Key Takeaways
+## 10. Key Takeaways
 
 **What you've learned in this module:**
-- ✅ Cloud native fundamentals (containers, orchestration)
-- ✅ Kubernetes core concepts (Pods, Deployments, Services)
-- ✅ Production patterns (health probes, resource management, scheduling)
-- ✅ Resilience (timeouts, retries, graceful degradation)
-- ✅ Observability (logs, metrics, traces - LGTM stack)
-- ✅ Security (Pod Security, RBAC, NetworkPolicies)
-- ✅ Deployment automation (GitOps, multi-environment)
+- Cloud native fundamentals (containers, orchestration)
+- Kubernetes core concepts (Pods, Deployments, Services, Gateway API)
+- Production patterns (health probes, resource management, rollouts, scheduling)
+- Resilience (timeouts, retries, graceful degradation)
+- Observability (logs, metrics, traces with OpenTelemetry, Prometheus, Loki, Tempo, Grafana)
+- Security (Pod Security Standards, RBAC, NetworkPolicies)
+- Multi-environment configuration (Kustomize)
+- Autoscaling and availability (HPA, PDB)
 
 **You are ready to:**
-- ✅ Deploy applications to Kubernetes
-- ✅ Debug production issues systematically
-- ✅ Pursue CKAD certification
-- ✅ Contribute to cloud native projects
-- ✅ Have informed conversations with platform teams
+- Deploy applications to Kubernetes
+- Debug production issues systematically
+- Start preparing for KCNA or CKAD
+- Read the project documentation for the topics in Step 6 when you need them
 
 **Remember:**
-- 🎯 Certifications validate knowledge, but **projects prove skills**
-- 🎯 The cloud native ecosystem evolves rapidly - **keep learning**
-- 🎯 Community matters - **share what you learn, help others**
-- 🎯 Production experience is irreplaceable - **seek opportunities to run real systems**
+- Certifications validate knowledge, but **projects prove skills**
+- The cloud native ecosystem evolves rapidly, so **keep learning**
+- Community matters: **share what you learn, help others**
+- Production experience is irreplaceable: **seek opportunities to run real systems**
 
----
-
-## 10. Final Advice
-
-**From practitioners who've been there:**
-
-> "Don't try to learn everything at once. Master the fundamentals first (Pods, Deployments, Services), then expand to advanced topics." - SRE at Google
-
-> "The best way to learn Kubernetes is to break things in a safe environment. Chaos engineering taught me more than any course." - Platform Engineer at Netflix
-
-> "Certifications opened doors for interviews, but my GitHub projects got me the job." - DevOps Engineer at Spotify
-
-> "Join the Slack community. I learned more from helping others than from reading docs." - Kubernetes Contributor
-
-**Your journey doesn't end here - it's just beginning.**
-
-Good luck, and welcome to the cloud native community! 🚀
+**Your journey doesn't end here, it's just beginning.** Good luck, and welcome to the cloud native community!
 
 ---
 
