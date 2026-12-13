@@ -1,5 +1,6 @@
 import express from "express";
 import os from "os";
+import { trace } from "@opentelemetry/api";
 
 import client from 'prom-client';
 
@@ -41,8 +42,6 @@ app.get('/metrics', async (req, res) => {
 app.use(express.urlencoded({ extended: true }));
 app.use((req, _res, next) => {
 
-    console.log("Headers:", JSON.stringify(req.headers)); // Debug OTel headers
-
     console.log(
         JSON.stringify({
             timestamp: new Date().toISOString(),
@@ -50,6 +49,7 @@ app.use((req, _res, next) => {
             method: req.method,
             path: req.path,
             hostname: os.hostname(),
+            trace_id: trace.getActiveSpan()?.spanContext().traceId,
         })
     );
     next();
@@ -73,6 +73,7 @@ app.use((req, res, next) => {
                 method: req.method,
                 path: req.path,
                 hostname: os.hostname(),
+                trace_id: trace.getActiveSpan()?.spanContext().traceId,
             })
         );
         return res.status(500).json({ error: "Internal Server Error (Simulated)" });

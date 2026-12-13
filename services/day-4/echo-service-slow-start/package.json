@@ -6,15 +6,11 @@
   "private": true,
   "main": "server.js",
   "scripts": {
-    "start": "node --import ./instrumentation.js server.js"
+    "start": "node --import @opentelemetry/auto-instrumentations-node/register server.js"
   },
   "dependencies": {
-    "@opentelemetry/auto-instrumentations-node": "^0.47.0",
-    "@opentelemetry/core": "^1.25.0",
-    "@opentelemetry/exporter-trace-otlp-grpc": "^0.52.0",
-    "@opentelemetry/resources": "^1.25.0",
-    "@opentelemetry/sdk-node": "^0.52.0",
-    "@opentelemetry/semantic-conventions": "^1.25.0",
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "0.84.1",
     "express": "^4.22.0",
     "prom-client": "^15.1.3"
   }

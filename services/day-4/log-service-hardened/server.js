@@ -1,5 +1,6 @@
 import express from "express";
 import os from "os";
+import { trace } from "@opentelemetry/api";
 
 import client from 'prom-client';
 
@@ -55,6 +56,7 @@ app.use((req, res, next) => {
         method: req.method,
         path: req.path,
         hostname: os.hostname(),
+        trace_id: trace.getActiveSpan()?.spanContext().traceId,
         version: APP_VERSION,
     };
     console.log(JSON.stringify(context));

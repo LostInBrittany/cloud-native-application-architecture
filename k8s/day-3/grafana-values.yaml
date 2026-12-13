@@ -16,6 +16,15 @@ datasources:
         uid: loki
         access: proxy
         url: http://loki.monitoring.svc.cluster.local:3100
+        jsonData:
+          # Logs -> traces: turn the trace_id field of our JSON logs into a link to Tempo.
+          # "$$" escapes "$" in Grafana provisioning files (a single "$" is an env var).
+          derivedFields:
+            - name: trace_id
+              matcherType: regex
+              matcherRegex: 'trace_id\W+(\w+)'
+              datasourceUid: tempo
+              url: '$${__value.raw}'
       - name: Prometheus
         type: prometheus
         uid: prometheus
@@ -26,6 +35,14 @@ datasources:
         uid: tempo
         access: proxy
         url: http://tempo.monitoring.svc.cluster.local:3200
+        jsonData:
+          # Traces -> logs: from a span, search the Loki lines that mention its trace id.
+          tracesToLogsV2:
+            datasourceUid: loki
+            customQuery: true
+            query: '{job="fluentbit"} |= "$${__trace.traceId}"'
+            spanStartTimeShift: '-5m'
+            spanEndTimeShift: '5m'
 
 # No helm-test pods
 testFramework:

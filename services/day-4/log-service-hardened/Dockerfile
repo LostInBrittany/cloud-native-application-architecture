@@ -8,11 +8,13 @@ RUN npm ci --omit=dev
 
 # Copy source
 COPY server.js ./
-COPY instrumentation.js ./
 
 ENV PORT=8080
+# These services are ES modules: without this loader hook, OpenTelemetry cannot patch
+# Express and we lose the route and middleware spans (HTTP and fetch spans still work).
+ENV NODE_OPTIONS="--experimental-loader=@opentelemetry/instrumentation/hook.mjs"
 EXPOSE 8080
 
 USER node
 
-CMD ["node", "--import", "./instrumentation.js", "server.js"]
+CMD ["node", "--import", "@opentelemetry/auto-instrumentations-node/register", "server.js"]

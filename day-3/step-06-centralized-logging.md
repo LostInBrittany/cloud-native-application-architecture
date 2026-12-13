@@ -240,6 +240,15 @@ datasources:
         uid: loki
         access: proxy
         url: http://loki.monitoring.svc.cluster.local:3100
+        jsonData:
+          # Logs -> traces: turn the trace_id field of our JSON logs into a link to Tempo.
+          # "$$" escapes "$" in Grafana provisioning files (a single "$" is an env var).
+          derivedFields:
+            - name: trace_id
+              matcherType: regex
+              matcherRegex: 'trace_id\W+(\w+)'
+              datasourceUid: tempo
+              url: '$${__value.raw}'
       - name: Prometheus
         type: prometheus
         uid: prometheus
@@ -250,6 +259,14 @@ datasources:
         uid: tempo
         access: proxy
         url: http://tempo.monitoring.svc.cluster.local:3200
+        jsonData:
+          # Traces -> logs: from a span, search the Loki lines that mention its trace id.
+          tracesToLogsV2:
+            datasourceUid: loki
+            customQuery: true
+            query: '{job="fluentbit"} |= "$${__trace.traceId}"'
+            spanStartTimeShift: '-5m'
+            spanEndTimeShift: '5m'
 
 # No helm-test pods
 testFramework:
@@ -262,6 +279,8 @@ testFramework:
 - `root_url` and `serve_from_sub_path` – Let Grafana work behind the Gateway at the `/grafana` path.
 - `datasources` – **Provisioning**: Grafana creates these three data sources at startup, so nobody has to click through the UI. Note the fixed `uid` values (`loki`, `prometheus`, `tempo`): dashboards, links between logs and traces, and later steps refer to a data source by its UID.
 - `testFramework.enabled: false` – Do not create the Helm test pod.
+
+The two `jsonData` blocks (the Loki derived field and the Tempo `tracesToLogsV2` link) wire logs and traces together. Ignore them for now: we use them in step 8.
 
 Prometheus and Tempo do not exist yet. Grafana does not mind: those two data sources will simply start working once we install them in steps 7 and 8.
 
