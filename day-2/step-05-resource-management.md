@@ -40,7 +40,11 @@ We have a service that calculates prime numbers in an infinite loop. It wants to
 
 Deploy it with a strict limit (200 millicores):
 
+First build the image and import it into the cluster (the manifest uses the local image `prime-numbers:latest`; `scripts/import-day.sh 2 day2` from Step 0 imports it too):
+
 ```bash
+docker build -t prime-numbers:latest services/day-2/prime_numbers
+k3d image import prime-numbers:latest -c day2
 kubectl apply -f k8s/day-2/prime-numbers.yaml
 ```
 
@@ -92,7 +96,11 @@ We have a service `memory-grabber` that allocates RAM in a loop.
 
 Deploy it with a small limit (100Mi):
 
+Same pattern: build, import, apply.
+
 ```bash
+docker build -t memory-grabber:latest services/day-2/memory_grabber
+k3d image import memory-grabber:latest -c day2
 kubectl apply -f k8s/day-2/memory-grabber.yaml
 ```
 

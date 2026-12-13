@@ -9,7 +9,7 @@ In Day 2, we need a service that we can **inspect and modify** to understand:
 * Configuration loading (ConfigMaps/Secrets)
 * Rolling updates and rollbacks
 
-Therefore, you will build and deploy **your own service**: the `log-service`.
+Therefore, you will build and deploy the **`log-service`** from source.
 
 ---
 
@@ -25,9 +25,9 @@ The `log-service` is a simple HTTP service that:
 
 > **Security note**: a service that echoes its whole environment back to any caller leaks secrets (database passwords, API keys) to anyone who can reach it. That is why the spec returns only a few harmless settings, and why we will inject a real secret in Step 6 and never print it.
 
-### Why "Build Your Own"?
+### Why a Service We Can Read and Change?
 
-Later today, we will ask you to *break* this service (e.g., make it unhealthy) to see how Kubernetes reacts. Detailed knowledge of the code is required for this "white-box" testing.
+Later today, we will *break* this service (e.g., make it unhealthy) to see how Kubernetes reacts. That "white-box" testing needs a service whose code you can read and modify, which is why we do not use a pre-built image. The reference implementation below is enough for that.
 
 ---
 
