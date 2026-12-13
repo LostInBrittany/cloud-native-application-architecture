@@ -6,7 +6,6 @@ At the end of this day, you should be able to:
 
 * Apply **security best practices** to containerized workloads
 * Configure **autoscaling** (HPA) and **availability guarantees** (PDB)
-* Understand the role of **GitOps** in production deployments
 * Manage **multi-environment configurations** using Kustomize
 * **Debug complex production incidents** using all skills from Days 1-3
 * Evaluate when to adopt (or avoid) advanced tools like service mesh
@@ -29,7 +28,7 @@ Today we bridge the gap between **"it works on my machine"** and **"it runs reli
 You will:
 
 * harden your applications for production environments
-* understand deployment automation with GitOps
+* manage several environments (dev, staging, production) from one set of manifests
 * face a comprehensive production incident that requires everything you've learned
 
 The goal is not to teach every possible tool, but to give you the **mindset and methodology** to operate cloud native systems confidently.
@@ -42,7 +41,7 @@ The goal is not to teach every possible tool, but to give you the **mindset and 
 
 👉 [Go to Step 0: Day 4 Cluster Setup](./step-00-cluster-setup.md)
 
-**Important:** Start here! Create a fresh `day4` cluster and verify ingress routing before proceeding.
+**Important:** Start here! Create a fresh `day4` cluster, import the images and verify Gateway API routing before proceeding.
 
 ---
 
@@ -55,7 +54,8 @@ The goal is not to teach every possible tool, but to give you the **mindset and 
 **Topics:**
 * Non-root containers and read-only filesystems
 * Security contexts and Pod Security Standards
-* Network policies basics
+* Network policies: a hands-on lab (default deny, then allow Traefik, DNS and one dependency)
+* User namespaces and `ValidatingAdmissionPolicy` as native guardrails
 * Secret management strategies
 
 **Key Question:**
@@ -72,6 +72,7 @@ The goal is not to teach every possible tool, but to give you the **mindset and 
 * Pod Disruption Budgets (PDB)
 * Startup probes for slow-starting applications
 * Quality of Service (QoS) classes
+* In-place pod resize, and VPA as a concept
 
 **Key Question:**
 > How do I ensure my service scales with demand and survives cluster maintenance?
@@ -85,7 +86,7 @@ The goal is not to teach every possible tool, but to give you the **mindset and 
 **Topics:**
 * ServiceAccounts as application identity
 * Roles vs ClusterRoles (Namespaced vs Global)
-* RoleBindings and granting least privilige
+* RoleBindings and granting least privilege
 * Practical security: Preventing "spy" pods
 
 **Key Question:**
@@ -99,7 +100,7 @@ The goal is not to teach every possible tool, but to give you the **mindset and 
 
 **Topics:**
 * Namespace-based environment separation
-* Kustomize for environment-specific configuration
+* Kustomize for environment-specific configuration (one HTTPRoute hostname per environment)
 * ConfigMap/Secret promotion patterns
 * Cost optimization considerations
 
@@ -142,7 +143,7 @@ This is your **capstone exercise**. No one is holding your hand. Work like you w
 
 ### Step 6 – What We Didn't Cover (And Why)
 
-👉 [Go to Step 6: Beyond the Module](./step-06-beyond-the-module.md)
+👉 [Go to Step 6: What We Didn't Cover](./step-06-what-we-didnt-cover.md)
 
 **Topics:**
 * **Service Mesh** (Istio, Linkerd) – When you actually need it
@@ -201,7 +202,7 @@ Most importantly, you should be able to **reason about architectural trade-offs*
 
 Congratulations on completing the Cloud Native Application Architecture module!
 
-You are not a "Kubernetes expert" after 4 days—and that's okay.
+You are not a "Kubernetes expert" after 4 days, and that's okay.
 
 What you **are** now:
 

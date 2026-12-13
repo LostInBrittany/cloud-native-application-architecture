@@ -46,7 +46,7 @@ Let's see what happens by default. We'll deploy a pod containing `kubectl` and t
 
 ### 2.1 Deploy a Test Pod
 
-Create `k8s/day-4/rbac-test.yaml`:
+The manifest `k8s/day-4/rbac-test.yaml` runs a pod named `api-spy` with the official `kubectl` image (pinned: no `latest`):
 
 ```yaml
 apiVersion: v1
@@ -55,25 +55,30 @@ metadata:
   name: api-spy
   namespace: default
 spec:
-  serviceAccountName: default  # Using the default account
+  serviceAccountName: default  # START: uses the default SA (no permissions)
   containers:
   - name: spy
-    image: bitnami/kubectl:latest
-    command: ["sleep", "3600"]
+    image: registry.k8s.io/kubectl:v1.37.3
+    # This image contains only kubectl (no shell, no sleep): "kubectl proxy" simply keeps
+    # the container alive so that we can run more kubectl commands inside it with exec.
+    command: ["/bin/kubectl", "proxy", "--port=8001"]
 ```
+
+This image contains **only the `kubectl` binary** (no shell, not even `sleep`). The pod's main process is `kubectl proxy`, which does nothing useful for us: it just keeps the container alive, so that we can run more `kubectl` commands inside it with `kubectl exec`. All those commands use the identity of the pod's ServiceAccount (`default` here).
 
 Apply it:
 
 ```bash
 kubectl apply -f k8s/day-4/rbac-test.yaml
+kubectl wait --for=condition=ready pod/api-spy --timeout=60s
 ```
 
 ### 2.2 Try to Spy
 
-Exec into the pod and try to list pods:
+Run `kubectl` inside the pod and try to list pods:
 
 ```bash
-kubectl exec -it api-spy -- kubectl get pods
+kubectl exec api-spy -- kubectl get pods
 ```
 
 **Expected Output:**
@@ -94,11 +99,11 @@ This is good! By default, pods are secure. But what if we *need* this pod to mon
 
 We want `api-spy` to be able to **view** pods, but **not delete** them.
 
-### 3.1 Create a Dedicated ServiceAccount
+### 3.1 A Dedicated ServiceAccount, a Role and a RoleBinding
 
-Never attach permissions to the `default` ServiceAccount. Always create a dedicated identity.
+The manifest `k8s/day-4/monitor-sa.yaml` contains the three objects we need, separated by `---`. Read them one by one.
 
-Create `k8s/day-4/monitor-sa.yaml`:
+**The ServiceAccount (who).** A dedicated identity for our monitoring pod:
 
 ```yaml
 apiVersion: v1
@@ -108,19 +113,50 @@ metadata:
   namespace: default
 ```
 
-apkply it:
-
-```bash
-kubectl apply -f k8s/day-4/monitor-sa.yaml
-```
-
-### 3.2 Create a Role (The Permissions)
-
-A `Role` is namespaced. It defines *what* can be done.
-
-Append to `k8s/day-4/monitor-sa.yaml`:
+**The Role (what).** A `Role` is namespaced. It defines *what* can be done: here, only reading pods and services:
 
 ```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  namespace: default
+  name: pod-viewer
+rules:
+- apiGroups: [""]
+  resources: ["pods", "services"]
+  verbs: ["get", "watch", "list"]
+```
+
+`apiGroups: [""]` indicates the core API group.
+
+**The RoleBinding (the connection).** It connects `monitor-sa` to `pod-viewer`:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: monitor-view-binding
+  namespace: default
+subjects:
+- kind: ServiceAccount
+  name: monitor-sa
+  namespace: default
+roleRef:
+  kind: Role
+  name: pod-viewer
+  apiGroup: rbac.authorization.k8s.io
+```
+
+Never attach permissions to the `default` ServiceAccount: always create a dedicated identity.
+
+The complete file is `k8s/day-4/monitor-sa.yaml`:
+
+```yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: monitor-sa
+  namespace: default
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
@@ -128,24 +164,9 @@ metadata:
   namespace: default
   name: pod-viewer
 rules:
-- apiGroups: [""] # "" indicates the core API group
+- apiGroups: [""]
   resources: ["pods", "services"]
   verbs: ["get", "watch", "list"]
-```
-
-Apply it:
-
-```bash
-kubectl apply -f k8s/day-4/monitor-sa.yaml
-```
-
-### 3.3 Create a RoleBinding (The Connection)
-
-Now we connect `monitor-sa` to `pod-viewer`.
-
-Append to `k8s/day-4/monitor-sa.yaml`:
-
-```yaml
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -162,11 +183,32 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
 ```
 
-Apply the full configuration:
+Apply it:
 
 ```bash
 kubectl apply -f k8s/day-4/monitor-sa.yaml
 ```
+
+### 3.2 Ask the API Before Testing
+
+You can check what an identity may do without running anything, by impersonating it with `--as`:
+
+```bash
+kubectl auth can-i list pods --as=system:serviceaccount:default:monitor-sa
+# yes
+kubectl auth can-i delete pods --as=system:serviceaccount:default:monitor-sa
+# no
+kubectl auth can-i get secrets --as=system:serviceaccount:default:monitor-sa
+# no
+```
+
+And `--list` shows **everything** this ServiceAccount is allowed to do in a namespace:
+
+```bash
+kubectl auth can-i --list --as=system:serviceaccount:default:monitor-sa -n default
+```
+
+The output includes our rule (`pods` and `services`, verbs `get watch list`), plus a few basic entries that every authenticated identity gets (such as the discovery endpoints `/api`, `/version`, `/healthz` and the self-review resources). Anything else is denied.
 
 ---
 
@@ -176,7 +218,7 @@ Now we need to update our pod to use the new `monitor-sa` identity.
 
 ### 4.1 Update the Pod
 
-We need to redeploy the pod with the new `monitor-sa` identity. Use the provided `rbac-test-with-sa.yaml`:
+We need to redeploy the pod with the new `monitor-sa` identity. Use the provided `k8s/day-4/rbac-test-with-sa.yaml`:
 
 ```yaml
 apiVersion: v1
@@ -185,39 +227,47 @@ metadata:
   name: api-spy
   namespace: default
 spec:
-  serviceAccountName: monitor-sa  # UPDATED: Use our custom identity
+  serviceAccountName: monitor-sa  # UPDATED: use our custom identity
   containers:
   - name: spy
-    image: bitnami/kubectl:latest
-    command: ["sleep", "3600"]
+    image: registry.k8s.io/kubectl:v1.37.3
+    # Same as before: "kubectl proxy" only keeps the container alive (no shell, no sleep)
+    command: ["/bin/kubectl", "proxy", "--port=8001"]
 ```
 
-Recreate the pod (ServiceAccount cannot be changed on running pod):
+Recreate the pod (the ServiceAccount of a running pod cannot be changed):
 
 ```bash
 kubectl delete pod api-spy --force
 kubectl apply -f k8s/day-4/rbac-test-with-sa.yaml
+kubectl wait --for=condition=ready pod/api-spy --timeout=60s
 ```
 
 ### 4.2 Validate Permissions
 
 **Test 1: List Pods (Should Work)**
 ```bash
-kubectl exec -it api-spy -- kubectl get pods
+kubectl exec api-spy -- kubectl get pods
 ```
-> ✅ **Success!** You should see the list of pods.
+> **Success!** You should see the list of pods.
 
 **Test 2: Delete Pods (Should Fail)**
 ```bash
-kubectl exec -it api-spy -- kubectl delete pod api-spy
+kubectl exec api-spy -- kubectl delete pod api-spy
 ```
-> ❌ **Forbidden!** Why? Because our role only allows `["get", "watch", "list"]`. We did not include `"delete"`.
+> **Forbidden!** Why? Because our role only allows `["get", "watch", "list"]`. We did not include `"delete"`.
 
 **Test 3: List Secrets (Should Fail)**
 ```bash
-kubectl exec -it api-spy -- kubectl get secrets
+kubectl exec api-spy -- kubectl get secrets
 ```
-> ❌ **Forbidden!** Why? Because our role only allows resources `["pods", "services"]`. Secrets are excluded.
+> **Forbidden!** Why? Because our role only allows resources `["pods", "services"]`. Secrets are excluded.
+
+**Cleanup:**
+
+```bash
+kubectl delete pod api-spy --force
+```
 
 ---
 
