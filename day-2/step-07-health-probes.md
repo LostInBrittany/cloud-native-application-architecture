@@ -85,6 +85,8 @@ kubectl rollout status deployment/log-service
 kubectl get pods
 ```
 
+(For a second or two the old Pod may still show as `Terminating`. Wait until it is gone before the next section, so that `$POD` below is a live Pod.)
+
 ---
 
 ## 3. The Demo: Break it!

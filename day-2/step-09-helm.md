@@ -225,8 +225,10 @@ Uninstall the release, and delete the client Pod (it was created with `kubectl r
 
 ```bash
 helm uninstall my-db
-kubectl delete pod redis-client
+kubectl delete pod redis-client --now
 ```
+
+(`--now` skips the 30-second grace period: the client runs `sleep` as PID 1, which ignores `SIGTERM`, exactly the situation described in Step 7.)
 
 Everything Helm created is gone: the StatefulSet, Pod, Services, ConfigMaps and the Secret. (A PVC, if you had enabled persistence, would remain until you delete it.)
 
