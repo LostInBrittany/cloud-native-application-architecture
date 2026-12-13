@@ -70,3 +70,9 @@ coverage/
 .cache/
 
 README-old.md
+
+# --------------------------------------------------
+# Local-only: instructor solutions & Claude skills
+# --------------------------------------------------
+solutions/
+.claude/
