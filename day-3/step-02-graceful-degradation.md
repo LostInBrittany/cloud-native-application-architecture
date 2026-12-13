@@ -104,6 +104,8 @@ kubectl apply -f k8s/day-3/echo-service-with-delay.yaml
 kubectl rollout status deployment/echo-service
 ```
 
+> Right after a rollout, the old pod may still be shutting down for a few seconds. If your first `curl` returns `Bad Gateway` or `fetch failed`, wait a few seconds and send it again. The same applies after every `kubectl apply` of a new image in the next steps.
+
 ### 1.3 Verify the Latency
 
 The `HTTPRoute` from step 1 rewrites the prefix `/echo` to `/`, so `/echo/info` reaches the service as `/info`:

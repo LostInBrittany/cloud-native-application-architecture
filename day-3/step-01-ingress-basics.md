@@ -229,6 +229,8 @@ kubectl delete -f k8s/day-3/ingress.yaml
 curl -i localhost:8080/log      # now a 404 from Traefik
 ```
 
+Traefik needs a second or two to drop the route: if you still get `200`, wait a moment and repeat the `curl`.
+
 ### 3.3 Create the Gateway
 
 The manifest `k8s/day-3/gateway.yaml` declares the entry point:
