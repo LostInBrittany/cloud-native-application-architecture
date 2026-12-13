@@ -166,3 +166,7 @@ Two probes, two different questions:
 * **Readiness** fails: Kubernetes **stops sending traffic**, and waits.
 
 You broke the app, and Kubernetes fixed it without you waking up at 3 AM.
+
+### Bonus: shutting down cleanly
+
+Kubernetes also stops pods on every rollout, scale-down and `kubectl delete`: it sends `SIGTERM`, waits up to 30 seconds, then sends `SIGKILL`. In a container, `node` runs as PID 1, and PID 1 has no default signal handlers, so it ignores `SIGTERM` unless the code handles it. Without a handler, every pod would sit in `Terminating` for the full 30 seconds. That is why every service in this course ends with a short `process.on("SIGTERM", ...)` block that closes the HTTP server and exits. Look at the end of `services/day-2/log-service-step-07/server.js`.

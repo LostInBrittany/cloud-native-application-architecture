@@ -37,6 +37,15 @@ app.get('/compute', async (req, res) => {
   res.json({ result, duration, workUnits });
 });
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
     console.log(`compute-service starting on port ${port} (version: ${APP_VERSION})`);
+});
+
+// Graceful shutdown: Node runs as PID 1 in the container and ignores SIGTERM by default,
+// so stop the HTTP server and exit ourselves (otherwise Kubernetes waits the full
+// grace period and then kills the pod).
+process.on("SIGTERM", () => {
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), 1500).unref();
 });

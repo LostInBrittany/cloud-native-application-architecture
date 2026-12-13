@@ -106,7 +106,7 @@ app.get('/orders', async (req, res) => {
     }
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
     console.log(JSON.stringify({
         msg: 'Order Service started',
         port: PORT,
@@ -114,4 +114,13 @@ app.listen(PORT, () => {
         notificationUrl: NOTIFICATION_URL,
         warning: 'Retry logic has no backoff!'
     }));
+});
+
+// Graceful shutdown: Node runs as PID 1 in the container and ignores SIGTERM by default,
+// so stop the HTTP server and exit ourselves (otherwise Kubernetes waits the full
+// grace period and then kills the pod).
+process.on("SIGTERM", () => {
+    server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(0), 1500).unref();
 });

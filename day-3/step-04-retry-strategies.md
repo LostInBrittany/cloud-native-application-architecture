@@ -287,7 +287,7 @@ time curl -s localhost:8080/log | grep -o '"enrichment":{[^}]*}'
 
 The call returns after **about 3 seconds** (the overall deadline), with `"degraded":true` and either `upstream_dependency_timeout` or `upstream_dependency_deadline_exceeded`. Without the overall deadline it would take 4 attempts x 1 s + backoff, more than 4 seconds, and the wait of the user would grow with the number of attempts. Look at `kubectl logs deploy/log-service --tail=10`: the attempts stop when the budget is spent.
 
-> `kubectl logs deploy/log-service` picks one pod. After a rollout, old pods can stay in `Terminating` for up to 30 seconds (these simple services do not handle `SIGTERM`), so check `kubectl get pods` if the logs look stale.
+> `kubectl logs deploy/log-service` picks one pod. After a rollout, an old pod can still be `Terminating` for a moment, so check `kubectl get pods` if the logs look stale.
 
 Put the flaky service back:
 
