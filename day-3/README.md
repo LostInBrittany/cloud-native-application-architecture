@@ -4,7 +4,7 @@
 
 At the end of this day, you should be able to:
 
-*   **Expose services using Ingress Controllers** (Layer 7 routing).
+*   **Expose services with Ingress and the Gateway API** (Layer 7 routing).
 *   Understand and implement **application-level resilience patterns** (timeouts, retries).
 *   Trace a request across multiple services using **distributed tracing** (manually).
 *   Explain the "Three Pillars of Observability": **Logs, Metrics, and Traces**.
@@ -31,8 +31,8 @@ Today we focus on two critical questions:
 
 We will purposefully introduce failures and network issues to see how our applications behave.
 
-### Step 1 – Ingress Basics (Traefik)
-👉 [Go to Step 1: Ingress & Traefik](./step-01-ingress-basics.md)
+### Step 1 – Ingress and Gateway API (Traefik)
+👉 [Go to Step 1: Ingress and Gateway API](./step-01-ingress-basics.md)
 
 ### Step 2 – Graceful Degradation & Timeouts
 👉 [Go to Step 2: Graceful Degradation](./step-02-graceful-degradation.md)
