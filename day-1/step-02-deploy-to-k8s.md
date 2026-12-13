@@ -130,7 +130,7 @@ spec:
 
 Note `type: LoadBalancer`. On a cloud provider this asks for a real load balancer. In `k3d`, k3s provides one for you, and it is connected to the `8080:8080@loadbalancer` mapping you chose when creating the cluster. We will use it in a moment.
 
-From the repository root:
+Go back to the repository root (`cd ../../..` if you are still in `services/day-1/echo-service`):
 
 ```bash
 kubectl apply -f k8s/day-1/echo-service.yaml

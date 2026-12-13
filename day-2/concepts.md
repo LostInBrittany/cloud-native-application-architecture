@@ -126,7 +126,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **What it is:** Kubernetes derives a **Quality of Service class** for every Pod from its requests and limits. `Guaranteed`: every container has requests equal to limits for CPU and memory. `Burstable`: some request or limit is set, but not `Guaranteed`. `BestEffort`: nothing is set at all. You never write the class; it appears in `status.qosClass`.
 
-**Why it matters:** When a node runs short of memory it must evict someone. The class decides the order: `BestEffort` first, `Burstable` next, `Guaranteed` last. Declaring resources is therefore also declaring how important the Pod is.
+**Why it matters:** When a node runs short of memory it must evict someone. The class strongly influences the order: roughly `BestEffort` first, `Burstable` next, `Guaranteed` last (the kubelet also considers how far each Pod exceeds its requests, and Pod priority). Declaring resources is therefore also declaring how important the Pod is.
 
 **How you'll see it today:** [Step 5.3](./step-05-resource-management.md#3-quality-of-service-qos-classes) reads `status.qosClass` with `kubectl get pod ... -o jsonpath`. `cpu-stress-test` is `Burstable`; `log-service` declares nothing, so it is `BestEffort` (kept that way for short manifests, not as a good example).
 
@@ -158,7 +158,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** This is the Day 1 rule "configuration outside the image" made concrete: the same image runs in dev and prod, and only the ConfigMap and Secret differ. You change a flag or rotate a key without a rebuild. Day 1 background: [Configuration outside the image](../day-1/concepts.md#configuration-outside-the-image).
 
-**How you'll see it today:** [Step 6.2](./step-06-configmaps-secrets.md#2-create-configmap-and-secret) applies `k8s/day-2/log-config-secret.yaml`; [Step 6.3](./step-06-configmaps-secrets.md#3-deploy-v2) injects `PROCESS_NAME` from the ConfigMap and `API_KEY` from the Secret, and [6.4](./step-06-configmaps-secrets.md#4-verification) checks that `/admin` answers `401` without the key and `200` with it.
+**How you'll see it today:** [Step 6, section 2](./step-06-configmaps-secrets.md#2-create-configmap-and-secret) applies `k8s/day-2/log-config-secret.yaml`; [section 3](./step-06-configmaps-secrets.md#3-deploy-v2) injects `PROCESS_NAME` from the ConfigMap and `API_KEY` from the Secret, and [section 4](./step-06-configmaps-secrets.md#4-verification) checks that `/admin` answers `401` without the key and `200` with it.
 
 **Common pitfalls:**
 
@@ -195,7 +195,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 * Expecting a ConfigMap edit to take effect on running Pods when you used env vars.
 * Believing a change "did not work" because the check was made before the restart finished.
-* Common fix when configuration must follow a ConfigMap: put a hash of it in the Pod template (Helm does this with an annotation) so any change triggers a rollout.
+* Common fix when configuration must follow a ConfigMap: put a hash of it in the Pod template (Helm charts commonly do this with a checksum annotation; it is a chart convention, not something Helm does automatically) so any change triggers a rollout.
 
 **Go further:** [ConfigMaps: mounted ConfigMaps are updated automatically – kubernetes.io](https://kubernetes.io/docs/concepts/configuration/configmap/#mounted-configmaps-are-updated-automatically)
 
@@ -203,7 +203,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **What it is:** When you change a Deployment's Pod template (new image, new env), it creates a **new ReplicaSet** and shifts Pods from the old to the new gradually: a **rolling update**. The knobs `maxSurge` (how many extra Pods may exist) and `maxUnavailable` (how many may be missing) set the pace; both default to 25%. Each ReplicaSet kept is a **revision**. `kubectl rollout status` waits for completion, `history` lists revisions, `undo` returns to the previous one (as a *new* revision that reuses the old ReplicaSet), and `restart` replaces all Pods with the same template.
 
-**Why it matters:** A rolling update is a safety net: Kubernetes never removes the last good Pod until the new Pod is Ready. A bad version stalls instead of causing an outage, and `undo` is a fast, rehearsed way back. This is what makes frequent deployment safe (Day 1: [Deployments and ReplicaSets](../day-1/concepts.md#deployments-and-replicasets)).
+**Why it matters:** A rolling update is a safety net: with the default settings and enough replicas, Kubernetes does not remove an old Pod until a new one is Ready (with very few replicas, such as 1 or 2, the surge and unavailable limits round and leave less margin). A bad version stalls instead of causing an outage, and `undo` is a fast, rehearsed way back. This is what makes frequent deployment safe (Day 1: [Deployments and ReplicaSets](../day-1/concepts.md#deployments-and-replicasets)).
 
 **How you'll see it today:** [Step 6.6](./step-06-configmaps-secrets.md#6-rollouts-updating-failing-and-rolling-back-about-20-min) deploys `log-service:v99` (does not exist): the new Pod is `ImagePullBackOff`, the old one keeps serving, `rollout status` times out, and `rollout undo` fixes it.
 
@@ -222,7 +222,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** Kubernetes can see that a process exists, not that it works. Probes teach it the difference, so that deadlocked containers get restarted and overloaded or warming-up ones get traffic taken away. The cost is that a *wrong* probe is worse than none.
 
-**How you'll see it today:** [Step 7.2](./step-07-health-probes.md#2-liveness-and-readiness-probes) wires `/healthz` (liveness) and `/readyz` (readiness) in `k8s/day-2/log-service-v3.yaml`. [7.3.1](./step-07-health-probes.md#31-readiness-running-but-no-traffic) makes one Pod unready (`READY 0/1`, `RESTARTS 0`, one address left in the EndpointSlice); [7.3.2](./step-07-health-probes.md#32-liveness-kubernetes-restarts-the-container) breaks it and the `RESTARTS` count goes up. Startup probes are not used in the lab; the slides show them. Day 1 background: [Services and EndpointSlices](../day-1/concepts.md#services-and-endpointslices).
+**How you'll see it today:** [Step 7.2](./step-07-health-probes.md#2-liveness-and-readiness-probes) wires `/healthz` (liveness) and `/readyz` (readiness) in `k8s/day-2/log-service-v3.yaml`. [7.3.1](./step-07-health-probes.md#31-readiness-running-but-no-traffic) makes one Pod unready (`READY 0/1`, `RESTARTS 0`, its endpoint is marked `ready: false` in the EndpointSlice, so the Service stops sending it traffic); [7.3.2](./step-07-health-probes.md#32-liveness-kubernetes-restarts-the-container) breaks it and the `RESTARTS` count goes up. Startup probes are not used in the lab; the slides show them. Day 1 background: [Services and EndpointSlices](../day-1/concepts.md#services-and-endpointslices).
 
 **Common pitfalls:**
 

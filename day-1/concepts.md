@@ -63,7 +63,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** Order is performance. Dependencies change rarely and your code changes constantly, so install dependencies first and copy the source last: a code edit then rebuilds only the last layers instead of re-downloading `node_modules`.
 
-**How you'll see it today:** In [Step 1.1](./step-01-containers.md#step-11--inspect-the-service), the `echo-service` `Dockerfile` copies `package*.json` and runs `npm ci --omit=dev` before `COPY server.js`. Rebuild twice after touching only `server.js` and watch the first layers reported as `CACHED`.
+**How you'll see it today:** In [Step 1.1](./step-01-containers.md#step-11--inspect-the-service), the `echo-service` `Dockerfile` copies `package*.json` and runs `npm ci --omit=dev` before `COPY server.js`. Rebuild twice after touching only `server.js` and watch the first layers reported as `CACHED` (optional, if you want to see it).
 
 **Common pitfalls:**
 
@@ -78,7 +78,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** "Immutable image" is only true if you can name it immutably. A mutable tag such as `latest` means two nodes can run different code under the same name. Production setups pin versions or digests; this course pins exact third-party versions for the same reason.
 
-**How you'll see it today:** The course uses a `:dev` tag for its own images, which is convenient locally but mutable. That is exactly why rebuilding `echo-service:dev` needs the extra work in [Step 2.1](./step-02-deploy-to-k8s.md#step-21--ensure-the-image-is-available-to-the-cluster). `docker images --digests` shows digests.
+**How you'll see it today:** The course uses a `:dev` tag for its own images, which is convenient locally but mutable. That is part of why rebuilding `echo-service:dev` needs the extra work in [Step 2.1](./step-02-deploy-to-k8s.md#step-21--ensure-the-image-is-available-to-the-cluster). `docker images --digests` shows digests.
 
 **Common pitfalls:**
 

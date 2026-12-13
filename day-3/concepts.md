@@ -142,7 +142,7 @@ A **GatewayClass** names a controller implementation. A **Gateway** is an entry 
 
 **What it is:** Many failures are transient (a packet loss, a pod restarting), so trying again often works. But how you retry matters. Retrying instantly multiplies the load on an already struggling service. **Exponential backoff** waits longer after each failure (here 100, 200, 400 ms). **Jitter** adds a little randomness (here 0 to 50 ms) so that many clients that failed together do not all retry at the same instant, the **thundering herd**. Also decide *what* to retry: 5xx answers and network errors yes, 4xx answers no (a bad request stays bad).
 
-**Why it matters:** A good retry policy hides small glitches from users. A bad one turns a small glitch into an outage. With a 50 % failure rate and 4 attempts, only 1 request in 16 (about 6 %) fails every attempt, instead of 1 in 2.
+**Why it matters:** A good retry policy hides small glitches from users. A bad one turns a small glitch into an outage. With a 50 % failure rate and 4 attempts, only 1 request in 16 (about 6 %) fails every attempt, instead of 1 in 2 (assuming each attempt fails independently, which real failures often do not).
 
 **How you'll see it today:** [Step 4, section 3.1](./step-04-retry-strategies.md#31-exponential-backoff--jitter--two-timeouts) has the `fetchWithRetry` loop. [Section 4 of step 4](./step-04-retry-strategies.md#4-deploy-and-verify) counts `enriched` versus `degraded` out of 20 requests, and the log lines show `Attempt #1 failed ... Retrying in 123ms...`.
 
@@ -348,7 +348,7 @@ log-service: GET *                       |==============================| 1.2 s
 **Common pitfalls:**
 
 * Expecting spans from a service without instrumentation. The `echo-broken` image of [step 9](./step-09-debugging.md#task-4-bonus---use-observability-tools) has none, so a slow request through it is a gap in the waterfall.
-* Reading a trace as exact. Clocks differ between pods, and the example shape is illustrative.
+* Reading a trace as exact. Clock skew between nodes shifts timestamps, and the example shape is illustrative.
 
 **Go further:** [Traces – opentelemetry.io](https://opentelemetry.io/docs/concepts/signals/traces/)
 

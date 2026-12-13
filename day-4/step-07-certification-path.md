@@ -19,7 +19,7 @@ All hands-on exams below are online, proctored and performance-based: you work i
 - **Type:** online, proctored, multiple choice
 - **Duration:** 90 minutes
 - **Cost:** $250 USD (the page lists a free retake)
-- **Validity:** check the official page
+- **Validity:** 2 years
 
 Domains: Kubernetes fundamentals, container orchestration, cloud native application delivery, cloud native architecture. It validates the concepts you just practised, without the exam-time pressure of a terminal.
 
@@ -166,7 +166,7 @@ A sensible companion to KCNA, and a stepping stone towards CKS.
 
 ### 1.6 CKNE (Certified Kubernetes Network Engineer) – new
 
-CKNE is the newest Kubernetes-track exam, focused on networking for Kubernetes and cloud native platforms. It became available in November 2026.
+CKNE is the newest Kubernetes-track exam, focused on networking for Kubernetes and cloud native platforms. It was announced for November 2026 – check the official page for the current status.
 
 - **Format:** online, proctored, performance-based, 120 minutes
 - **Cost:** $445 USD with one reattempt included (CNCF page, checked 2026-12-13)
@@ -185,7 +185,7 @@ CKNE is the newest Kubernetes-track exam, focused on networking for Kubernetes a
 | **CKAD** | Application development | Hands-on | $445 | None |
 | **CKA** | Cluster administration | Hands-on | $445 | None |
 | **CKS** | Security | Hands-on | $445 | Passed CKA |
-| **CKNE** | Networking | Hands-on | $445 | Check the official page (CNCF recommends CKA-level knowledge) |
+| **CKNE** | Networking | Hands-on | $445 | No formal prerequisite; CKA-level experience helps |
 
 **Suggested path for developers:** KCNA, then CKAD, then CKA, then CKS if you specialise in security.
 
