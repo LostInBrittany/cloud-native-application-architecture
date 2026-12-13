@@ -1,5 +1,7 @@
 # Step 7 – Health Probes: Self-Healing Applications
 
+> Background: [liveness, readiness and startup probes](./concepts.md#liveness-readiness-and-startup-probes), [PID 1, SIGTERM and graceful shutdown](./concepts.md#pid-1-sigterm-and-graceful-shutdown).
+
 ![Health probes](/img/day-2/07-health-probes-01.jpg)
 ---
 ![Liveness probe](/img/day-2/07-health-probes-02.jpg)

@@ -1,5 +1,7 @@
 # Step 9 – Helm: The Package Manager for Kubernetes
 
+> Background: [Helm: charts, releases and values](./concepts.md#helm-charts-releases-and-values), [supply chain: pinning and the Bitnami change](./concepts.md#supply-chain-pinning-and-the-bitnami-change).
+
 > **Optional (for fast finishers).** This step is not needed for Days 3 and 4 (they install their own charts with exact instructions). Do it if you finished Step 8 early.
 
 ## Concept

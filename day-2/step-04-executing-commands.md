@@ -1,5 +1,7 @@
 # Step 4 – Executing Commands in Running Containers
 
+> Background: [inspecting running containers](./concepts.md#inspecting-running-containers-exec-and-ephemeral-containers).
+
 ![Executing commands](/img/day-2/04-executing-commands-01.jpg)
 ---
 ![Executing commands](/img/day-2/04-executing-commands-02.jpg)

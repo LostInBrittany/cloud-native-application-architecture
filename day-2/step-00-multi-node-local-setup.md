@@ -1,5 +1,7 @@
 # Step 0 – From One Node to Three
 
+> Background: [nodes and the control plane](./concepts.md#nodes-and-the-control-plane), [servicelb and host-port clashes](./concepts.md#servicelb-and-host-port-clashes).
+
 Many Kubernetes features only make sense when:
 
 - there is more than one node

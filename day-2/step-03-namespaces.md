@@ -1,5 +1,7 @@
 # Step 3 – Namespaces: Logical Isolation
 
+> Background: [namespaces](./concepts.md#namespaces) and [servicelb and host-port clashes](./concepts.md#servicelb-and-host-port-clashes).
+
 ## Concept
 
 Namespaces allow you to:

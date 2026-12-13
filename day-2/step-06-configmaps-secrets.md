@@ -1,5 +1,7 @@
 # Step 6 – ConfigMaps & Secrets: Decoupling Config from Code
 
+> Background: [ConfigMaps and Secrets](./concepts.md#configmaps-and-secrets), [Secrets are not encrypted](./concepts.md#secrets-are-not-encrypted), [env vars vs mounted files](./concepts.md#env-vars-vs-mounted-files), [rollouts and revisions](./concepts.md#rollouts-and-revisions).
+
 ![ConfigMaps & Secrets](/img/day-2/06-configmaps-and-secrets-01.jpg)
 ---
 ![Config files are a bad practice](/img/day-2/06-configmaps-and-secrets-02.jpg)

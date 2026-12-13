@@ -1,5 +1,7 @@
 # Step 2 – Pods, Deployments, and Services (Revisited)
 
+> Background: [Pods](../day-1/concepts.md#pods), [Deployments and ReplicaSets](../day-1/concepts.md#deployments-and-replicasets) and [Services and EndpointSlices](../day-1/concepts.md#services-and-endpointslices) (Day 1).
+
 ## Concept
 
 You already used these objects. Now we make their roles explicit:
