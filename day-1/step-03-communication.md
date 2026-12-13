@@ -216,7 +216,7 @@ If we scale **Service B**, the Service in front of it spreads traffic between th
    curl http://localhost:8080/info
    ```
 
-   `serviceB` now reports an error: Service A is looking at a wrong address. Put the correct value back:
+   Wait for the new Pod to be ready (the command may take a few seconds). The `curl` then also takes about 7 seconds to answer, because nothing listens on port 9999 and the connection attempt has to time out. `serviceB` now reports an error: Service A is looking at a wrong address. Put the correct value back:
 
    ```bash
    kubectl set env deployment/service-a SERVICE_B_URL=http://service-b:8080
