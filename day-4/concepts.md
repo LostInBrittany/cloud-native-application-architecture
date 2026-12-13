@@ -87,7 +87,7 @@ Some settings live on the pod (`runAsUser`, `fsGroup`, `seccompProfile`), others
 
 ## Seccomp
 
-**What it is:** Every request a process makes to the Linux kernel is a **system call** (open a file, create a socket...). **Seccomp** is a kernel filter that lists which system calls a process may use. `seccompProfile: type: RuntimeDefault` applies the default profile of the container runtime, which blocks a few hundred rarely needed and risky calls.
+**What it is:** Every request a process makes to the Linux kernel is a **system call** (open a file, create a socket...). **Seccomp** is a kernel filter that lists which system calls a process may use. `seccompProfile: type: RuntimeDefault` applies the default profile of the container runtime, which blocks a set of rarely needed and dangerous system calls.
 
 **Why it matters:** A container escape usually goes through a kernel bug reached by an unusual system call. Blocking those calls shrinks the part of the kernel an attacker can touch. It is the cheapest hardening that is rarely noticed by applications.
 
@@ -118,7 +118,7 @@ kubectl label namespace production \
 
 * Labelling an existing namespace and expecting running pods to be evicted: the check happens when a pod is created, so only new pods are rejected.
 * Starting with `enforce` on a busy namespace. `warn` and `audit` first show what would break.
-* A rejected Deployment is accepted by `kubectl apply` (with a warning), and the error appears in the events of its ReplicaSet, because the Pods are created later by the controller.
+* A rejected Deployment is accepted by `kubectl apply` (with a warning only if the `warn` mode label is set), and the error appears in the events of its ReplicaSet, because the Pods are created later by the controller.
 
 **Go further:** [Pod Security Standards – kubernetes.io](https://kubernetes.io/docs/concepts/security/pod-security-standards/) · [Pod Security Admission – kubernetes.io](https://kubernetes.io/docs/concepts/security/pod-security-admission/)
 
@@ -170,9 +170,9 @@ A NetworkPolicy is only a declaration. It is enforced by the cluster's network p
 
 ## User namespaces
 
-**What it is:** A **user namespace** gives the container its own mapping of user IDs. With `hostUsers: false` in the pod spec, UID 0 ("root") inside the container is mapped by the kernel to a high, unprivileged UID on the node (the step shows `0  510132224  65536` in `/proc/self/uid_map`). Inside, the process still believes it is root; outside, it is nobody.
+**What it is:** A **user namespace** gives the container its own mapping of user IDs. With `hostUsers: false` in the pod spec, UID 0 ("root") inside the container is mapped by the kernel to a high, unprivileged UID on the node (the step shows `0  510132224  65536` in `/proc/self/uid_map`). Inside, the process still believes it is root; outside, it is nobody. Maturity: user namespaces support is **stable since Kubernetes 1.36**.
 
-**Why it matters:** `runAsNonRoot` prevents running as root. User namespaces add protection for the case where you do need root inside the container, or where an escape happens: the escaped process lands on the node as an unprivileged user. It is a layer behind the others, not a replacement. Maturity: user namespaces support is **stable since Kubernetes 1.36**.
+**Why it matters:** `runAsNonRoot` prevents running as root. User namespaces add protection for the case where you do need root inside the container, or where an escape happens: the escaped process lands on the node as an unprivileged user. It is a layer behind the others, not a replacement.
 
 **How you'll see it today:** The optional exercise [user namespaces](./step-01-security-hardening.md#optional-for-fast-finishers-user-namespaces) applies [`k8s/day-4/userns-pod.yaml`](../k8s/day-4/userns-pod.yaml) and reads the mapping with `kubectl logs userns-test`.
 
@@ -272,7 +272,7 @@ so 2 pods averaging 250m against a 200m target give `ceil(2 * 250/200) = 3`. Two
 **Common pitfalls:**
 
 * `minAvailable` equal to the number of replicas: no pod may ever be evicted, so drains hang forever and maintenance is blocked.
-* A PDB on a single-replica Deployment has the same effect.
+* A PDB with `minAvailable: 1` on a single-replica Deployment has the same effect.
 * Expecting a PDB to help during a node crash. It only governs evictions.
 
 **Go further:** [Specifying a Disruption Budget – kubernetes.io](https://kubernetes.io/docs/tasks/run-application/configure-pdb/) · [Disruptions – kubernetes.io](https://kubernetes.io/docs/concepts/workloads/pods/disruptions/)
@@ -410,17 +410,17 @@ For example, the ServiceAccount `monitor-sa` is bound by `monitor-binding` to th
 
 ## Triage and root cause analysis
 
-**What it is:** Incident response in four moves. **Triage:** get the big picture and decide what to look at first (what is down, what is the user impact, what changed recently). **Diagnose:** from each symptom, find the **root cause**, the first thing that, if fixed, makes the symptom disappear, by following the evidence: pod status and `RESTARTS`, `kubectl logs` (and `--previous` for a container that has restarted), the Events in `kubectl describe`, Service endpoints, environment variables, resource usage with `kubectl top`, the termination reason of the last container. **Fix** one thing at a time and verify it. **Verify** with a real request, then under sustained load. Several independent problems can exist at once, and one can hide behind another, so expect to repeat the cycle. The layered workflow is the one of [A debugging methodology](../day-3/concepts.md#a-debugging-methodology).
+**What it is:** A method for working through an incident without guessing. **Observe** the symptoms and decide what matters most (what is down, who is affected, what changed recently). **Form a hypothesis**, **gather evidence** to confirm or reject it (events, logs, `kubectl describe`, metrics, traces), **fix the root cause** (the first thing that, if fixed, makes the symptom disappear, not the symptom itself), **verify** with a real request, then decide how to **prevent** it. Several independent problems can exist at once, and one can hide behind another, so expect to repeat the cycle. The layered workflow is the one of [A debugging methodology](../day-3/concepts.md#a-debugging-methodology).
 
-**Why it matters:** Under stress people guess, change three things at once and lose track of what worked. A fixed method gives a fast, repeatable path, and a **symptom** ("500 errors") is not a **cause** ("the service ran out of what it needs"). Fixing only the symptom gives an outage that returns.
+**Why it matters:** Under stress people guess, change several things at once and lose track of what worked. A fixed method gives a fast, repeatable path, and a **symptom** ("500 errors") is not a **cause**. Fixing only the symptom gives an outage that returns.
 
-**How you'll see it today:** [Step 5, section 3](./step-05-final-challenge.md#3-your-tasks) gives the phases (triage, root cause, fix, verify) and the hints reveal the checks one by one. Use what you already know: [requests and limits](../day-2/concepts.md#requests-and-limits) and [CPU throttling vs OOMKill](../day-2/concepts.md#cpu-throttling-vs-oomkill) for memory and CPU limits, [probes](../day-2/concepts.md#liveness-readiness-and-startup-probes), [timeouts and deadlines](../day-3/concepts.md#timeouts-and-overall-deadlines) and [retries with backoff and jitter](../day-3/concepts.md#retries-exponential-backoff-and-jitter) for calls between services, and [labels and selectors](../day-1/concepts.md#labels-and-selectors) for Services without endpoints.
+**How you'll see it today:** [Step 5, section 3](./step-05-final-challenge.md#3-your-tasks) gives the phases (triage, root cause, fix, verify). The challenge's hints reveal what to check, one at a time, so resist opening them all at once.
 
 **Common pitfalls:**
 
 * Changing several things at once, so you cannot tell which one worked.
-* Trusting a fix that you only tested with one request: some problems only appear under load or when you repeat it.
-* Declaring victory when the Pods are `Running`. Running is not working: test the real request path.
+* Trusting a fix that you only tested once. Repeat the test, and test the real request path.
+* Declaring victory when the Pods are `Running`. Running is not the same as working.
 
 **Go further:** [Debug running Pods – kubernetes.io](https://kubernetes.io/docs/tasks/debug/debug-application/debug-running-pod/) · [Debug Services – kubernetes.io](https://kubernetes.io/docs/tasks/debug/debug-application/debug-service/)
 
@@ -428,7 +428,7 @@ For example, the ServiceAccount `monitor-sa` is bound by `monitor-binding` to th
 
 **What it is:** An incident ends when the **learning** is written down. A **postmortem** (or incident report) records what happened so the organisation, not just the people present, becomes better. It is **blameless**: it asks "how did the system make this mistake easy?", not "who made it?". People who fear blame hide facts, and the facts are what you need. The usual parts are a **summary** (user impact and current state), a **timeline** (timestamped: when it started, was detected, what was tried, what fixed it), and for each issue the **symptom** (with evidence), **root cause**, **fix** and **prevention**.
 
-**Why it matters:** The prevention line is where reliability is built: a probe, a limit, a validation in CI, an alert, a test. Good prevention is specific to the cause ("a readiness probe that checks the dependency") not generic ("be more careful"). The timeline also exposes your process: how long detection took, which clue you missed.
+**Why it matters:** The prevention line is where reliability is built: a probe, a limit, a validation in CI, an alert, a test. Good prevention is specific to the cause, not generic ("be more careful"). The timeline also exposes your process: how long detection took, which clue you missed.
 
 **How you'll see it today:** [Step 5, section 4](./step-05-final-challenge.md#4-deliverable-the-incident-report) is the deliverable: `incident-report.md` with exactly these parts, graded on issues fixed, quality of root cause and quality of prevention. Take notes with timestamps as you work; writing the timeline afterwards from memory is hard.
 
