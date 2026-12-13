@@ -1,5 +1,7 @@
 # Step 1 – Security Hardening for Production
 
+> Background: [defence in depth](./concepts.md#defence-in-depth-and-blast-radius), [securityContext](./concepts.md#securitycontext-non-root-read-only-filesystem-capabilities), [Pod Security Standards](./concepts.md#pod-security-standards-and-namespace-labels), [NetworkPolicy](./concepts.md#networkpolicy-default-deny-and-enforcement), [user namespaces](./concepts.md#user-namespaces), [ValidatingAdmissionPolicy](./concepts.md#validatingadmissionpolicy).
+
 ## The Security Reality
 
 In Days 1-3, we focused on **getting things working**. That's the right approach for learning.

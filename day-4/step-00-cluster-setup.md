@@ -1,5 +1,7 @@
 # Step 0 – Day 4 Cluster Setup
 
+> Background: [Gateway API: GatewayClass, Gateway and HTTPRoute](../day-3/concepts.md#gateway-api-gatewayclass-gateway-and-httproute) (from Day 3).
+
 ## Why a Fresh Cluster?
 
 Day 4 focuses on **production readiness**, which means we'll be working with:

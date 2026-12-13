@@ -1,5 +1,7 @@
 # Step 2 – Autoscaling & Availability
 
+> Background: [the HPA and the metrics pipeline](./concepts.md#the-horizontal-pod-autoscaler-and-the-metrics-pipeline), [HPA formula and behaviour](./concepts.md#hpa-formula-tolerance-and-behaviour-policies), [disruptions and PDBs](./concepts.md#voluntary-and-involuntary-disruptions-and-poddisruptionbudgets), [cordon and drain](./concepts.md#cordon-and-drain), [startup probes](./concepts.md#startup-probes-for-slow-starts), [in-place resize and VPA](./concepts.md#in-place-pod-resize-and-vpa). QoS classes are in the [Day 2 companion](../day-2/concepts.md#qos-classes).
+
 ## Overview
 
 In production, your services face two challenges:

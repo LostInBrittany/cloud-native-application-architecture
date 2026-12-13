@@ -1,5 +1,7 @@
 # Step 4 – Multi-Environment Strategy
 
+> Background: [Kustomize](./concepts.md#kustomize-base-overlays-and-patches), [Kustomize or Helm](./concepts.md#kustomize-or-helm), [who owns the replica count](./concepts.md#who-owns-the-replica-count), [environment promotion](./concepts.md#environment-promotion).
+
 ## Overview
 
 In production, you rarely have just one environment. You typically have:

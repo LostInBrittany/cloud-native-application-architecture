@@ -13,6 +13,21 @@ At the end of this day, you should be able to:
 
 Day 4 is about **putting everything together** and preparing for real-world production operations.
 
+> New to these ideas? Read [concepts.md](./concepts.md) first.
+
+### Concepts you'll meet today
+
+Each one is explained in [concepts.md](./concepts.md):
+
+* [Defence in depth and blast radius](./concepts.md#defence-in-depth-and-blast-radius), [ServiceAccount tokens](./concepts.md#serviceaccount-tokens-and-automountserviceaccounttoken), [securityContext](./concepts.md#securitycontext-non-root-read-only-filesystem-capabilities), [seccomp](./concepts.md#seccomp), [Pod Security Standards and namespace labels](./concepts.md#pod-security-standards-and-namespace-labels)
+* [NetworkPolicy: default deny and enforcement](./concepts.md#networkpolicy-default-deny-and-enforcement), [writing NetworkPolicies: selectors, both directions, DNS](./concepts.md#writing-networkpolicies-selectors-both-directions-dns)
+* [User namespaces](./concepts.md#user-namespaces), [ValidatingAdmissionPolicy](./concepts.md#validatingadmissionpolicy)
+* [The Horizontal Pod Autoscaler and the metrics pipeline](./concepts.md#the-horizontal-pod-autoscaler-and-the-metrics-pipeline), [HPA formula, tolerance and behaviour policies](./concepts.md#hpa-formula-tolerance-and-behaviour-policies), [in-place pod resize and VPA](./concepts.md#in-place-pod-resize-and-vpa)
+* [Voluntary and involuntary disruptions, and PodDisruptionBudgets](./concepts.md#voluntary-and-involuntary-disruptions-and-poddisruptionbudgets), [cordon and drain](./concepts.md#cordon-and-drain), [startup probes for slow starts](./concepts.md#startup-probes-for-slow-starts)
+* [RBAC: ServiceAccount, Role and binding](./concepts.md#rbac-serviceaccount-role-and-binding), [least privilege and kubectl auth can-i](./concepts.md#least-privilege-and-kubectl-auth-can-i)
+* [Kustomize: base, overlays and patches](./concepts.md#kustomize-base-overlays-and-patches), [Kustomize or Helm](./concepts.md#kustomize-or-helm), [who owns the replica count](./concepts.md#who-owns-the-replica-count), [environment promotion](./concepts.md#environment-promotion)
+* [Triage and root cause analysis](./concepts.md#triage-and-root-cause-analysis), [the incident report and the blameless postmortem](./concepts.md#the-incident-report-and-the-blameless-postmortem)
+
 ---
 
 ## Context

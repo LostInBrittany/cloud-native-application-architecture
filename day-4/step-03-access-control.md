@@ -1,5 +1,7 @@
 # Step 3 – Access Control & Least Privilege (RBAC)
 
+> Background: [RBAC](./concepts.md#rbac-serviceaccount-role-and-binding), [least privilege and `kubectl auth can-i`](./concepts.md#least-privilege-and-kubectl-auth-can-i).
+
 ## Overview
 
 In the previous steps, we hardened our containers and scaled them. Now we need to secure **how they talk to the Kubernetes API**.
