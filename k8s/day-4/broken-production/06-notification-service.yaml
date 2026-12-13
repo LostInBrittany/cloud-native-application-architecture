@@ -2,7 +2,7 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: notification-service
-  namespace: production
+  namespace: cloudmart
   labels:
     app: notification-service
 spec:
@@ -24,10 +24,6 @@ spec:
           env:
             - name: PORT
               value: "3000"
-            - name: OTEL_SERVICE_NAME
-              value: "notification-service"
-            - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: "http://tempo.monitoring.svc.cluster.local:4317"
           livenessProbe:
             httpGet:
               path: /health
@@ -45,7 +41,7 @@ apiVersion: v1
 kind: Service
 metadata:
   name: notification-service
-  namespace: production
+  namespace: cloudmart
 spec:
   type: ClusterIP
   selector:

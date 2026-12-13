@@ -115,23 +115,24 @@ The goal is not to teach every possible tool, but to give you the **mindset and 
 👉 [Go to Step 5: The Final Challenge](./step-05-final-challenge.md)
 
 **Scenario:**
-It's Friday, 4:47 PM. Your e-commerce platform is down. The CEO is watching. Eight things are broken across five microservices.
+It's Friday, 4:47 PM. Your e-commerce platform is down. The CEO is watching. Several things are broken across a five-microservice system and its gateway.
 
 **Your mission:**
 1. **Triage** – Identify all issues
 2. **Root Cause Analysis** – Understand what's broken and why
 3. **Fix** – Repair all bugs systematically
-4. **Verify** – Prove the system is healthy
+4. **Verify** – Prove the system is healthy under sustained traffic
+5. **Report** – Write an incident report (timeline, root cause, fix and prevention for each issue)
 
 **Skills Required:**
 * Everything from Days 1-3
 * Systematic debugging methodology
 * Kubernetes knowledge (pods, services, probes, resources)
-* Observability tools (logs, metrics, traces)
+* `kubectl` debugging: logs, events, probes, resource limits
 
-**Expected Duration:** 90-120 minutes
+**Expected Duration:** 60-90 minutes (including the incident report). Setup needs a fresh `brokenprod` cluster (about 5 minutes).
 
-**Difficulty:** 8/10 (comprehensive, realistic, challenging)
+**Difficulty:** intermediate (several independent problems, some only visible under load)
 
 This is your **capstone exercise**. No one is holding your hand. Work like you would on a real incident.
 

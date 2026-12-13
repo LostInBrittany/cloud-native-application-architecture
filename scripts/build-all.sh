@@ -11,6 +11,16 @@ build() { # <tag> <dir>
   docker build -t "$1" "$2"
 }
 
+# Usage: scripts/build-all.sh [4-challenge]
+# With "4-challenge", only the Day 4 final-challenge images are built.
+if [ "${1:-}" = "4-challenge" ]; then
+  for svc in api-service auth-service order-service database-service notification-service; do
+    build "$svc:latest" "$S/day-4/broken-production/$svc"
+  done
+  echo "Challenge images built."
+  exit 0
+fi
+
 # Day 1
 build echo-service:dev "$S/day-1/echo-service"
 build service-a:dev "$S/day-1/service-a"
@@ -43,7 +53,7 @@ docker tag compute-service:latest compute-service:v1.2.3-rc1
 docker tag compute-service:latest compute-service:v1.2.2
 
 # Day 4 challenge (broken production)
-for svc in gateway api-service auth-service order-service database-service notification-service; do
+for svc in api-service auth-service order-service database-service notification-service; do
   build "$svc:latest" "$S/day-4/broken-production/$svc"
 done
 

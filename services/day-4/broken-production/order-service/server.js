@@ -12,7 +12,7 @@ app.get('/health', (req, res) => {
     res.json({ status: 'healthy', service: 'order-service' });
 });
 
-// BUG: Aggressive retry without backoff
+// Calls a dependency, retrying when it fails
 async function fetchWithRetry(url, options, maxRetries = 3) {
     for (let i = 0; i < maxRetries; i++) {
         try {
@@ -20,11 +20,9 @@ async function fetchWithRetry(url, options, maxRetries = 3) {
             if (response.ok) {
                 return response;
             }
-            // BUG: No backoff! Retries immediately
             console.log(`Retry ${i + 1}/${maxRetries} for ${url}`);
         } catch (error) {
             console.error(`Attempt ${i + 1} failed:`, error.message);
-            // BUG: No delay between retries - hammers the service
         }
     }
     throw new Error(`Failed after ${maxRetries} retries`);
@@ -42,7 +40,7 @@ app.post('/orders', async (req, res) => {
 
         console.log('Creating order:', orderData);
 
-        // Step 1: Save to database (will fail due to wrong URL)
+        // Step 1: Save to database
         try {
             const dbResponse = await fetchWithRetry(`${DATABASE_URL}/store`, {
                 method: 'POST',
@@ -111,8 +109,7 @@ const server = app.listen(PORT, () => {
         msg: 'Order Service started',
         port: PORT,
         databaseUrl: DATABASE_URL,
-        notificationUrl: NOTIFICATION_URL,
-        warning: 'Retry logic has no backoff!'
+        notificationUrl: NOTIFICATION_URL
     }));
 });
 

@@ -2,7 +2,7 @@
     "name": "order-service",
     "version": "1.0.0",
     "type": "module",
-    "description": "Order processing service for CloudMart (with retry bug)",
+    "description": "Order processing service for CloudMart",
     "main": "server.js",
     "scripts": {
         "start": "node server.js"

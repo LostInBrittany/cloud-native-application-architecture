@@ -7,7 +7,6 @@ RUN npm ci --omit=dev
 
 COPY server.js ./
 
-
 EXPOSE 8080
 
 USER node

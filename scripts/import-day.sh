@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Import the images of one day into a k3d cluster.
-# Usage: scripts/import-day.sh <1|2|3|4> <cluster-name>
+# Usage: scripts/import-day.sh <1|2|3|4|4-challenge> <cluster-name>
+# "4-challenge" imports the Day 4 final-challenge images (cluster: brokenprod).
 set -euo pipefail
 
 if [ $# -ne 2 ]; then
-  echo "Usage: $0 <1|2|3|4> <cluster-name>" >&2
+  echo "Usage: $0 <1|2|3|4|4-challenge> <cluster-name>" >&2
   exit 1
 fi
 DAY="$1"
@@ -19,10 +20,10 @@ case "$DAY" in
              log-service-with-metrics:latest echo-service-with-metrics:latest
              log-service-with-otel:latest echo-service-with-otel:latest" ;;
   4) IMAGES="echo-service-hardened:latest log-service-hardened:latest echo-service-slow-start:latest
-             compute-service:latest compute-service:dev-latest compute-service:v1.2.3-rc1 compute-service:v1.2.2
-             gateway:latest api-service:latest auth-service:latest order-service:latest
+             compute-service:latest compute-service:dev-latest compute-service:v1.2.3-rc1 compute-service:v1.2.2" ;;
+  4-challenge) IMAGES="api-service:latest auth-service:latest order-service:latest
              database-service:latest notification-service:latest" ;;
-  *) echo "Day must be 1, 2, 3 or 4" >&2; exit 1 ;;
+  *) echo "Day must be 1, 2, 3, 4 or 4-challenge" >&2; exit 1 ;;
 esac
 
 for image in $IMAGES; do

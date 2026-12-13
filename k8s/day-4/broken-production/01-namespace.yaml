@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: production
+  name: cloudmart
   labels:
-    name: production
+    name: cloudmart
     purpose: final-challenge

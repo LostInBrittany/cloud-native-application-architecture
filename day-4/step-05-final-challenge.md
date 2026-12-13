@@ -1,161 +1,147 @@
 # Day 4 Final Challenge: The Production Incident
 
-## 🚨 Scenario: Friday Afternoon, 4:47 PM
+## Scenario: Friday Afternoon, 4:47 PM
 
 You're the on-call engineer for **CloudMart**, an e-commerce platform. Your phone buzzes with alerts:
 
 ```
 ** ALERT: High error rate on /api/orders endpoint
 ** ALERT: P95 latency > 10s (SLA: 2s)
-** ALERT: Multiple pod restarts in production namespace
+** ALERT: Multiple pod restarts in cloudmart namespace
 ```
 
 Your manager messages you:
 
 > "Customers are complaining they can't complete purchases. The CEO is in a meeting with investors and keeps refreshing the site. Fix this ASAP!"
 
-**Your mission**: Identify all issues, fix them, and restore the system to healthy operation.
+**Your mission**: Identify all issues, fix them, restore the system to healthy operation, and write the incident report.
+
+**Time and difficulty**: plan for **60–90 minutes** (about 10 minutes of setup, 40–60 minutes of diagnosis and fixes, 15 minutes for the report). Difficulty is intermediate: nothing here is new, but there are several independent problems and some of them only show up under load or after you fix an earlier one.
 
 ---
 
 ## System Architecture
 
-CloudMart consists of 5 microservices:
+CloudMart consists of 5 microservices behind an nginx gateway:
 
 ```
                           ┌─────────────┐
-                          │   Gateway   │  (Entry point)
+                          │   Gateway   │  (nginx, entry point)
                           └──────┬──────┘
                                  │
-                    ┌────────────┼────────────┐
+                          ┌──────▼──────┐
+                          │ API Service │
+                          └──────┬──────┘
+                                 │
+                    ┌────────────┴────────────┐
                     │                         │
-              ┌─────▼──────┐           ┌─────▼──────┐
-              │API Service │           │Auth Service│
-              └─────┬──────┘           └────────────┘
-                    │
-         ┌──────────┼──────────┐
-         │                     │
-    ┌────▼─────┐        ┌─────▼──────┐
-    │  Order   │───────▶│  Database  │
-    │ Service  │        │  Service   │
-    └────┬─────┘        └────────────┘
-         │
-    ┌────▼────────┐
-    │Notification │
-    │  Service    │
-    └─────────────┘
+              ┌─────▼──────┐           ┌──────▼─────┐
+              │Auth Service│           │   Order    │
+              └────────────┘           │  Service   │
+                                       └──────┬─────┘
+                                              │
+                                 ┌────────────┴────────────┐
+                                 │                         │
+                          ┌──────▼─────┐           ┌───────▼──────┐
+                          │  Database  │           │ Notification │
+                          │  Service   │           │   Service    │
+                          └────────────┘           └──────────────┘
 ```
 
-**Request Flow**:
-1. Gateway receives user request
-2. API Service authenticates via Auth Service
-3. API Service calls Order Service to create order
-4. Order Service stores in Database Service
-5. Order Service notifies via Notification Service
+**Request flow** (`POST /api/orders`):
+1. The gateway receives the user request and forwards it to the API Service
+2. The API Service validates the token with the Auth Service
+3. The API Service asks the Order Service to create the order
+4. The Order Service stores the order in the Database Service
+5. The Order Service sends a notification through the Notification Service
 
 ---
 
 ## What You Have
 
-### Tools & Observability Stack
+### Tools
 
-### Tools & Observability Stack
-
-You have full access to:
-- **Kubernetes cluster (`kubectl`)** - Your primary tool
-- **Standard Linux tools** (`curl`, `grep`)
-- **Optional**: You can reinstall the Day 3 Observability stack (Prometheus/Loki/Tempo) if you wish, but `kubectl` is sufficient to solve 100% of the problems.
+- **`kubectl`** – your primary tool
+- **Standard tools** (`curl`, `grep`, a text editor, `docker`)
+- The cluster has **no** Prometheus, Loki, Tempo or Grafana. `kubectl get`, `describe`, `logs` and `exec` are enough to solve everything. (`kubectl top pods` works too, k3s bundles metrics-server.)
 
 ### Services
 
 All service code is in `services/day-4/broken-production/`:
-- `gateway/` - Simple Nginx-based gateway
-- `api-service/` - Node.js API orchestrator
-- `auth-service/` - Node.js authentication
-- `order-service/` - Node.js order processing
-- `database-service/` - Simple in-memory "database"
-- `notification-service/` - Webhook simulator
+- `api-service/` – Node.js API orchestrator
+- `auth-service/` – Node.js authentication
+- `order-service/` – Node.js order processing
+- `database-service/` – simple in-memory "database"
+- `notification-service/` – webhook simulator
+
+The gateway is plain `nginx` configured through a ConfigMap in its manifest.
 
 ### Manifests
 
 Kubernetes manifests are in `k8s/day-4/broken-production/`:
 - `01-namespace.yaml`
-- `02-gateway.yaml`
-- `03-api-service.yaml`
-- `04-auth-service.yaml`
-- `05-order-service.yaml`
-- `06-database-service.yaml`
-- `07-notification-service.yaml`
+- `02-api-service.yaml`
+- `03-auth-service.yaml`
+- `04-order-service.yaml`
+- `05-database-service.yaml`
+- `06-notification-service.yaml`
+- `07-gateway.yaml`
+- `load-test.sh` – traffic generator you will use in Phase 4
 
 ---
 
 ## 1. Prepare the Environment
 
-**Recommendation:** Create a clean cluster for this challenge to ensure a fresh start.
+The challenge runs on its own clean cluster. Deleting `day4` first is **required**: two clusters would compete for the RAM of your Docker VM.
 
 ```bash
-# 1. Delete the old cluster (optional)
+# 1. Delete the Day 4 cluster
 k3d cluster delete day4
 
 # 2. Create a fresh cluster for the incident
-k3d cluster create brokenprod \
-  -p "8080:80@loadbalancer"
+k3d cluster create brokenprod --image rancher/k3s:v1.37.3-k3s1 --agents 2
 ```
 
-Now, build and import the broken services into this cluster. We've provided a script to automate this.
+Build the service images and import them into the new cluster:
 
 ```bash
-# 3. Build and import all broken service images
-chmod +x services/day-4/broken-production/build-and-import.sh
-./services/day-4/broken-production/build-and-import.sh brokenprod
+# 3. Build the five challenge images (from the repository root)
+scripts/build-all.sh 4-challenge
+
+# 4. Import them into the brokenprod cluster
+scripts/import-day.sh 4-challenge brokenprod
 ```
 
-This script will:
-- Build 6 microservices (gateway, api, auth, order, database, notification)
-- Import them into your `brokenprod` k3d cluster
-- Note: It purposely DOES NOT tag `notification-service:v2.0` (this is part of the challenge!)
-
+Count about 5 minutes for steps 1 to 4 (cold, on a laptop that already has the base image).
 
 ---
 
 ## 2. Deploy the Broken System
 
-Now, deploy the broken manifests to create the production outage.
-
 ```bash
-# 1. Deploy the entire broken stack
+# 1. Deploy the whole stack (files apply in alphabetical order; the gateway is last
+#    on purpose: nginx resolves its upstream name when it starts)
 kubectl apply -f k8s/day-4/broken-production/
 
-# 2. Watch the chaos unfold (wait ~1 minute)
-kubectl get pods -n production --watch
+# 2. Watch what happens (wait about 1 minute)
+kubectl get pods -n cloudmart --watch
 ```
 
-**Expected Initial State:**
-You should see a mix of errors:
-- `CrashLoopBackOff`
-- `ImagePullBackOff`
-- `OOMKilled` (eventually)
-- Pods running but not working
-
-**Verify the Broken State:**
+**Verify the broken state.** Open a port-forward to the gateway in a second terminal (port 9090, because 8080 is used by other tools on many laptops):
 
 ```bash
-# Forward the gateway port
-kubectl port-forward -n production svc/gateway 8080:80 &
+kubectl port-forward -n cloudmart svc/gateway 9090:80
+```
 
-# Try to create an order (this SHOULD fail)
-curl -v -X POST http://localhost:8080/api/orders \
+Then try to place an order:
+
+```bash
+curl -v -X POST http://localhost:9090/api/orders \
   -H "Content-Type: application/json" \
   -d '{"item": "laptop", "quantity": 1}'
 ```
 
-**What you might see:**
-- Connection refused?
-- 502 Bad Gateway?
-- 500 Internal Server Error?
-- Timeout?
-
-This is your starting point. The system is down. Good luck!
+It will not work. Connection refused? 502? 500? Timeout? The exact symptom changes as you fix things, which is part of the exercise.
 
 ---
 
@@ -163,29 +149,14 @@ This is your starting point. The system is down. Good luck!
 
 ### Phase 1: Triage (Identify All Issues)
 
-Use your debugging skills from Day 3 and observability tools to identify:
+Use your debugging skills from Days 1-3, with `kubectl` only:
 
-1. **Which services are unhealthy?**
-   - Check pod status
-   - Check restarts
-   - Look at Events
+1. **Which components are unhealthy?** Pod status, restarts, Events (`kubectl describe`).
+2. **What errors are being logged?** `kubectl logs` (and `--previous` for pods that restarted).
+3. **Are requests reaching each service?** Services, EndpointSlices, environment variables.
+4. **Are there resource issues?** Limits, `kubectl top pods`, termination reasons.
 
-2. **What errors are being logged?**
-   - Use `kubectl logs`
-   - Use Loki in Grafana
-   - Look for stack traces, connection errors, timeouts
-
-3. **Where is time being spent?**
-   - Use Tempo distributed tracing
-   - Identify slow services
-   - Find the bottleneck
-
-4. **Are there resource issues?**
-   - Use Prometheus metrics
-   - Check CPU/memory usage
-   - Look for OOMKilled events
-
-**Document every issue you find** (create a list!). There are multiple problems.
+**Document every issue you find** as you go. There are several independent problems, and some are hidden behind others.
 
 ---
 
@@ -197,13 +168,13 @@ For each issue, determine:
 - **Impact**: How does this affect users?
 - **Fix**: What needs to change?
 
-**Example**:
+**Example** (not part of this system):
 ```
 Issue #1:
-  Symptom: Pod restarting every 30 seconds
-  Root Cause: Liveness probe checking wrong port (8080 vs 3000)
-  Impact: Service unavailable 50% of the time
-  Fix: Change livenessProbe port from 8080 to 3000
+  Symptom: Pod stuck in Pending
+  Root cause: The container requests 8 CPUs, no node has that much
+  Impact: Service unavailable
+  Fix: Lower the CPU request to what the service really needs
 ```
 
 ---
@@ -211,9 +182,17 @@ Issue #1:
 ### Phase 3: Fix Everything
 
 1. **Fix one issue at a time**
-2. **Apply the fix**: `kubectl apply -f ...`
-3. **Verify the fix**: Check logs, metrics, traces
+2. **Apply the fix**: edit the manifest and `kubectl apply -f ...`
+3. **Verify the fix**: check pods, logs, then a real request
 4. **Move to the next issue**
+
+When a fix is in the **application code** (not in a manifest), the new image has to reach the cluster. The tag stays `:latest` and the manifests use `imagePullPolicy: IfNotPresent`, so Kubernetes will not pull it again by itself:
+
+```bash
+docker build -t <service>:latest services/day-4/broken-production/<service>
+k3d image import <service>:latest -c brokenprod
+kubectl rollout restart deployment/<service> -n cloudmart
+```
 
 **Don't move on until you understand each fix!**
 
@@ -221,30 +200,78 @@ Issue #1:
 
 ### Phase 4: Verify System Health
 
-After all fixes, the system should:
+After all fixes, the system should have:
 
-****All pods Running** with 0 restarts (for at least 2 minutes)
-****End-to-end requests succeed** with < 2s latency
-****No errors in logs** across any service
-****Traces show complete request flow** through all services
-****Metrics show healthy resource usage** (CPU < 50%, memory stable)
+- All pods **Running and Ready** with 0 new restarts for at least 2 minutes
+- **End-to-end requests succeed** in under 2 seconds
+- **No errors** in any service log during normal traffic
+- **Stable memory** under sustained traffic
 
-**Test the system**:
+**Test the system.** First a quick check:
+
 ```bash
-# Generate 20 orders and measure success rate
 for i in {1..20}; do
-  curl -X POST http://localhost:8080/api/orders \
+  curl -s -X POST http://localhost:9090/api/orders \
     -H "Content-Type: application/json" \
     -d "{\"item\": \"item-$i\", \"quantity\": 1}" \
-    -w "\nStatus: %{http_code}, Time: %{time_total}s\n"
+    -w "  Status: %{http_code}, Time: %{time_total}s\n" -o /dev/null
   sleep 1
 done
 ```
 
+Then sustained traffic. This script sends 650 orders through the gateway (about 10 seconds) and prints failures, restarts and memory per pod:
+
+```bash
+k8s/day-4/broken-production/load-test.sh
+```
+
+Production traffic does not stop after one run, so **run it three times in a row** and compare `kubectl top pods` between runs.
+
 **Success criteria**:
-- 20/20 requests succeed (HTTP 200)
-- All requests complete in < 2 seconds
-- No errors in any service logs
+- 20/20 quick requests succeed (HTTP 200) in under 2 seconds
+- `load-test.sh` exits successfully on each of the three runs (0 failures)
+- No pod restarted during the load tests, and memory does not keep growing from one run to the next
+- `curl http://localhost:9090/api/orders` returns the stored orders
+
+---
+
+## 4. Deliverable: the Incident Report
+
+A real incident does not end when the graphs go green. Write `incident-report.md` (one file, in your own words) with this structure:
+
+```markdown
+# Incident report: CloudMart order outage
+
+**Author:** <name>    **Date:** <date>    **Duration of the incident:** <start to end>
+
+## Summary
+Two or three sentences: what users experienced, and the state of the system now.
+
+## Timeline
+| Time (HH:MM) | What I did / observed |
+|--------------|-----------------------|
+| 14:05        | ...                   |
+
+## Issues
+### Issue 1: <short title>
+- **Symptom:** what I saw (command and key output)
+- **Root cause:** why it happened
+- **Fix:** what I changed (file, line, value)
+- **Prevention:** what would have stopped this reaching production
+
+### Issue 2: ...
+
+## What I would do differently
+Two or three lines on the debugging process itself.
+```
+
+**Rubric** (20 points):
+
+| Criterion | Excellent | Acceptable | Weak |
+|-----------|-----------|------------|------|
+| Issues found and fixed (7 pts) | Every issue found, system healthy under repeated load | Most issues found, system mostly healthy | Several issues missing or only masked |
+| Quality of root cause (7 pts) | Explains the mechanism with evidence (log line, event, config value); separates cause from symptom | Correct cause, thin evidence | Describes symptoms only, or "restarted it and it worked" |
+| Prevention (6 pts) | Concrete, specific to the cause (probe, limit, validation, test, alert), not generic advice | Reasonable but generic | Missing or "be more careful" |
 
 ---
 
@@ -255,13 +282,13 @@ done
 <summary>Click for Hint 1</summary>
 
 ```bash
-kubectl get pods -n production
+kubectl get pods -n cloudmart
 ```
 
 Look for:
-- CrashLoopBackOff status
-- High restart count
-- Pods stuck in Pending
+- Statuses other than Running
+- High restart counts
+- Pods that are Running but not Ready
 
 Start debugging the pod with the most restarts first.
 </details>
@@ -271,33 +298,29 @@ Start debugging the pod with the most restarts first.
 <summary>Click for Hint 2</summary>
 
 ```bash
-# For each service, check endpoints
-kubectl get endpoints -n production
+# For each service, check that it has endpoints
+kubectl get endpointslices -n cloudmart
 
-# If a service has no endpoints, check:
-kubectl get pods -n production -l app=<service-name> --show-labels
+# If a service has no endpoints, compare its selector with the pod labels:
+kubectl get svc -n cloudmart -o wide
+kubectl get pods -n cloudmart --show-labels
 ```
 
-Does the Service selector match the Pod labels?
+Does each Service find the pods it is supposed to route to?
 </details>
 
-### Hint 3: Use Distributed Tracing
+### Hint 3: Call a Service from Inside the Cluster
 <details>
 <summary>Click for Hint 3</summary>
 
-Once some services are working, generate a request and get its trace ID:
+A pod can reach services that your laptop cannot. Start a throwaway pod and call a service directly, skipping the services in front of it:
 
 ```bash
-curl -v http://localhost:8080/api/orders \
-  -H "Content-Type: application/json" \
-  -d '{"item": "test"}'
+kubectl run -n cloudmart tmp --rm -it --restart=Never --image=curlimages/curl:8.24.0 -- \
+  curl -s http://<service>:<port>/health
 ```
 
-Look for `traceparent` in response headers or logs.
-
-Go to Grafana → Tempo → Search by trace ID.
-
-Which service is slowest? Why?
+Which service answers? Which one does not?
 </details>
 
 ### Hint 4: Check Configuration
@@ -306,11 +329,11 @@ Which service is slowest? Why?
 
 ```bash
 # For each pod, check environment variables
-kubectl exec -n production <pod-name> -- env | grep -E "URL|HOST|PORT"
+kubectl exec -n cloudmart <pod-name> -- env | grep -E "URL|HOST|PORT|DB"
 ```
 
-Are the dependency URLs correct?
-Do they match the actual service names?
+Does every dependency URL match an existing Service name and port?
+Does every service have the settings its code expects (read the startup of `server.js`)?
 </details>
 
 ### Hint 5: Resource Constraints
@@ -318,15 +341,16 @@ Do they match the actual service names?
 <summary>Click for Hint 5</summary>
 
 ```bash
-kubectl describe pod -n production <pod-name>
+kubectl describe pod -n cloudmart <pod-name>
+kubectl top pods -n cloudmart
 ```
 
 Look for:
-- `OOMKilled` in events
-- Resource limits vs requests
-- Memory/CPU usage
+- The last termination reason of each container
+- Resource limits vs actual usage
+- Whether the problem only appears after many requests
 
-Is the pod being killed because it exceeds limits?
+Does memory grow with the number of requests?
 </details>
 
 ### Hint 6: Health Probes
@@ -334,25 +358,21 @@ Is the pod being killed because it exceeds limits?
 <summary>Click for Hint 6</summary>
 
 For each deployment, check:
-- Liveness probe path and port
-- Readiness probe configuration
+- Probe path and port
 - Initial delay and period
 
-Do the probes match the actual application endpoints?
-Are they too aggressive (checking too frequently)?
+Do the probes match what the application really exposes?
 </details>
 
-### Hint 7: Network Policies & Timeouts
+### Hint 7: Dependencies, Timeouts and Retries
 <details>
 <summary>Click for Hint 7</summary>
 
-Check application code for:
+Read the application code of the services that call other services:
 - HTTP client timeouts
-- Retry logic (is there backoff?)
-- Connection pooling
+- Retry logic (is there a delay between attempts?)
 
-Are timeouts too long or too short?
-Is aggressive retrying making things worse?
+What happens to a failing dependency when its callers retry as fast as they can?
 </details>
 
 ---
@@ -361,88 +381,25 @@ Is aggressive retrying making things worse?
 
 1. **Get the big picture**:
    ```bash
-   kubectl get all -n production
+   kubectl get all -n cloudmart
    ```
 
 2. **Identify the worst offender**:
    ```bash
-   kubectl get pods -n production --sort-by=.status.containerStatuses[0].restartCount
+   kubectl get pods -n cloudmart --sort-by=.status.containerStatuses[0].restartCount
    ```
 
 3. **Dive into that pod**:
    ```bash
-   kubectl logs -n production <pod-name> --tail=100
-   kubectl describe pod -n production <pod-name>
+   kubectl logs -n cloudmart <pod-name> --tail=100
+   kubectl describe pod -n cloudmart <pod-name>
    ```
 
 4. **Fix it, test it, move on**
 
-5. **Once services are stable, test end-to-end**
+5. **Once services are stable, test end-to-end, then under load**
 
-6. **Use observability to find performance issues**
-
----
-
-## Expected Issues (Instructor Reference - Don't Peek!)
-
-<details>
-<summary> Solution - For Instructors Only</summary>
-
-### Issue List
-
-#### 1. **Database Service - CrashLoopBackOff**
-- **Cause**: Missing environment variable `DB_NAME` (required for startup)
-- **Symptom**: Pod restarts continuously
-- **Fix**: Add `DB_NAME: cloudmart-db` to environment variables
-
-#### 2. **Notification Service - ImagePullBackOff**
-- **Cause**: Image tag is `notification-service:v2.0` but doesn't exist
-- **Symptom**: Pod stuck in ImagePullBackOff
-- **Fix**: Change to `notification-service:latest` or build the correct image
-
-#### 3. **Order Service - Wrong Dependency URL**
-- **Cause**: `DATABASE_URL` points to `database:8080` (should be `database-service:8080`)
-- **Symptom**: "Connection refused" errors in logs
-- **Fix**: Correct the environment variable
-
-#### 4. **API Service - Liveness Probe Wrong Port**
-- **Cause**: Liveness probe checks port 8080, app listens on 3000
-- **Symptom**: Pod restarts periodically
-- **Fix**: Change livenessProbe port to 3000
-
-#### 5. **Gateway - Service Selector Mismatch**
-- **Cause**: Service selector is `app: nginx-gateway`, pod label is `app: gateway`
-- **Symptom**: No endpoints, requests timeout
-- **Fix**: Align selector with pod labels
-
-#### 6. **Auth Service - Resource Limit Too Low**
-- **Cause**: Memory limit is 64Mi, actual usage is ~80Mi under load
-- **Symptom**: OOMKilled under load
-- **Fix**: Increase memory limit to 128Mi
-
-#### 7. **Order Service - Aggressive Retry Logic**
-- **Cause**: No backoff in retry logic, retries immediately on failure
-- **Symptom**: Amplifies errors, cascading failures
-- **Fix**: Add exponential backoff (code change)
-
-#### 8. **Database Service - Artificial Chaos Enabled**
-- **Cause**: Environment variable `CHAOS_FAILURE_RATE=0.5` (50% failure)
-- **Symptom**: Intermittent 500 errors
-- **Fix**: Set `CHAOS_FAILURE_RATE=0` or remove the variable
-
-### Debugging Path
-
-**Order of discovery (likely)**:
-1. Database CrashLoopBackOff → fix env var
-2. Notification ImagePullBackOff → fix image
-3. Gateway no endpoints → fix selector
-4. API pod restarts → fix liveness probe
-5. Order can't reach database → fix URL
-6. Auth OOMKilled under load → increase limit
-7. High error rate persists → find chaos flag
-8. Slow responses → find retry without backoff
-
-</details>
+6. **Write the report while it is fresh**
 
 ---
 
@@ -452,23 +409,21 @@ After completing this challenge:
 
 1. **What was the hardest issue to find? Why?**
 2. **Which debugging technique was most valuable?**
-3. **How did observability tools help (or not help)?**
-4. **If this were a real production incident, what would you do differently?**
-5. **What preventive measures could avoid these issues?**
+3. **If this were a real production incident, what would you do differently?**
+4. **What preventive measures could avoid these issues (probes, limits, CI checks, alerts)?**
 
 ---
 
 ## Congratulations!
 
-If you successfully debugged and fixed the entire system, you've demonstrated:
+If you debugged and fixed the entire system, you've demonstrated:
 
-**Systematic debugging methodology
-**Understanding of Kubernetes internals
-**Effective use of observability tools
-**Root cause analysis skills
-**Production-ready operational thinking
+- Systematic debugging methodology
+- Understanding of Kubernetes internals
+- Root cause analysis skills
+- Production-ready operational thinking
 
-**You're ready to operate cloud native systems in production!** 🎉
+**You're ready to operate cloud native systems in production!**
 
 ---
 

@@ -7,7 +7,6 @@ RUN npm ci --omit=dev
 
 COPY server.js ./
 
-
 EXPOSE 3000
 
 USER node
