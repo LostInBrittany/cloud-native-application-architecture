@@ -490,14 +490,17 @@ Note which nodes have `compute-service` pods. You should have at least 2 pods (t
 To see the PDB in action, you need to drain a node that **has** `compute-service` pods on it.
 
 ```bash
-# Pick a node that runs a compute-service pod
-NODE_TO_DRAIN=$(kubectl get pods -n production -l app=compute-service -o jsonpath='{.items[0].spec.nodeName}')
+# Pick an AGENT node that runs a compute-service pod
+# (never drain k3d-day4-server-0: it also runs Traefik, CoreDNS and the metrics-server)
+NODE_TO_DRAIN=$(kubectl get pods -n production -l app=compute-service -o jsonpath='{range .items[*]}{.spec.nodeName}{"\n"}{end}' | grep agent | head -1)
 
 echo "Draining node: $NODE_TO_DRAIN"
 
 # Drain the node
 kubectl drain $NODE_TO_DRAIN --ignore-daemonsets --delete-emptydir-data
 ```
+
+If the command prints nothing for `NODE_TO_DRAIN` (both pods happen to be on the server node), pick any agent instead: `NODE_TO_DRAIN=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[0].metadata.name}')`.
 
 **What happens:**
 
@@ -511,13 +514,19 @@ kubectl drain $NODE_TO_DRAIN --ignore-daemonsets --delete-emptydir-data
    - The PDB blocks the second eviction until the replacement is ready somewhere else
    - You'll see: `error when evicting pods/... Cannot evict pod as it would violate the pod's disruption budget`, retried every few seconds
 
+The drained node is now cordoned. Put it back in service before going on (Section 2.5 explains why):
+
+```bash
+kubectl uncordon $NODE_TO_DRAIN
+```
+
 ### 2.4 Optional (for fast finishers): See the PDB Block a Drain
 
 Force **all** the pods onto one node, then try to drain it:
 
 ```bash
-# Get the node name where a compute-service pod is running
-NODE_TO_DRAIN=$(kubectl get pods -n production -l app=compute-service -o jsonpath='{.items[0].spec.nodeName}')
+# Pick an agent node (any one will do: we force the pods onto it)
+NODE_TO_DRAIN=$(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[0].metadata.name}')
 
 # Add a node affinity to force all pods to that node
 kubectl patch deployment compute-service -n production --type='json' -p='[
@@ -591,8 +600,11 @@ kubectl uncordon $NODE_TO_DRAIN
 # Remove the node affinity
 kubectl patch deployment compute-service -n production --type='json' -p='[{"op": "remove", "path": "/spec/template/spec/affinity"}]'
 
-# Uncordon the node
-kubectl uncordon $NODE_TO_DRAIN
+# Uncordon every node (harmless on nodes that are not cordoned)
+kubectl uncordon $(kubectl get nodes -o name)
+
+# Check: all three nodes Ready, none SchedulingDisabled
+kubectl get nodes
 ```
 
 **Check PDB status:**
