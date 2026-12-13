@@ -42,6 +42,9 @@ spec:
               value: "8080"
             - name: SIMULATE_DELAY_MS
               value: "0"
+            # The Day 3 chaos monkey (50% of requests fail) is still in the code: switch it off
+            - name: FLAKY_RATE
+              value: "0"
             # OpenTelemetry config (from Day 3, env-only: no code, no instrumentation.js)
             - name: OTEL_SERVICE_NAME
               value: "echo-service"
@@ -50,7 +53,7 @@ spec:
             - name: OTEL_EXPORTER_OTLP_PROTOCOL
               value: "grpc"
             - name: OTEL_TRACES_EXPORTER
-              value: "otlp"
+              value: "none"  # Day 4 has no Tempo: "otlp" here would only log exporter errors
             - name: OTEL_METRICS_EXPORTER
               value: "none"
             - name: OTEL_LOGS_EXPORTER
@@ -75,6 +78,18 @@ spec:
             limits:
               memory: "128Mi"
               cpu: "200m"
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 3
+            periodSeconds: 5
       # NEW: Volumes for writable paths
       volumes:
         - name: tmp

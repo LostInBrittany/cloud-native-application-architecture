@@ -56,12 +56,13 @@ app.use((req, _res, next) => {
 });
 
 
-// CHAOS MONKEY
-const FLAKY_RATE = 0.5; // 50% chance of failure
+// CHAOS MONKEY (inherited from Day 3). FLAKY_RATE is the probability of a simulated 500:
+// 0.5 by default, 0 disables it. The Day 4 manifests set it to 0.
+const FLAKY_RATE = Number(process.env.FLAKY_RATE ?? 0.5);
 
 app.use((req, res, next) => {
     // Don't apply chaos to health checks or metrics
-    if (req.path === '/healthz' || req.path === '/metrics') {
+    if (req.path === '/healthz' || req.path === '/startup' || req.path === '/metrics') {
         return next();
     }
 

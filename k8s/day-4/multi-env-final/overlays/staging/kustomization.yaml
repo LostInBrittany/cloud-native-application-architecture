@@ -22,11 +22,11 @@ patches:
         path: /spec/replicas
         value: 2
 
-# Patch: Ingress hostname for staging
+# Patch: HTTPRoute hostname for staging
   - target:
-      kind: Ingress
-      name: compute-service-ingress
+      kind: HTTPRoute
+      name: compute-service
     patch: |-
       - op: replace
-        path: /spec/rules/0/host
+        path: /spec/hostnames/0
         value: staging.localhost

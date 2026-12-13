@@ -40,11 +40,11 @@ patches:
         path: /spec/template/spec/containers/0/resources/limits/cpu
         value: "500m"
 
-# Patch: Ingress hostname for production
+# Patch: HTTPRoute hostname for production
   - target:
-      kind: Ingress
-      name: compute-service-ingress
+      kind: HTTPRoute
+      name: compute-service
     patch: |-
       - op: replace
-        path: /spec/rules/0/host
+        path: /spec/hostnames/0
         value: production.localhost

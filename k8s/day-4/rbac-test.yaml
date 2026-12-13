@@ -4,9 +4,10 @@ metadata:
   name: api-spy
   namespace: default
 spec:
-  serviceAccountName: default  # START: Uses default SA (no permissions)
-  # serviceAccountName: monitor-sa  # FINAL: Will use this after setup
+  serviceAccountName: default  # START: uses the default SA (no permissions)
   containers:
   - name: spy
-    image: bitnami/kubectl:latest
-    command: ["sleep", "3600"]
+    image: registry.k8s.io/kubectl:v1.37.3
+    # This image contains only kubectl (no shell, no sleep): "kubectl proxy" simply keeps
+    # the container alive so that we can run more kubectl commands inside it with exec.
+    command: ["/bin/kubectl", "proxy", "--port=8001"]

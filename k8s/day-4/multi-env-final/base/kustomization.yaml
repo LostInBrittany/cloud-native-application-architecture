@@ -4,4 +4,4 @@ kind: Kustomization
 resources:
   - compute-service.yaml
   - app-config.yaml
-  - ingress.yaml
+  - httproute.yaml
