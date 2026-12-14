@@ -22,12 +22,15 @@ Each one is explained in [concepts.md](./concepts.md).
 
 Morning:
 
+* [What the cloud is](./concepts.md#what-the-cloud-is-characteristics-service-and-deployment-models), [Infrastructure as Code, and pets vs cattle](./concepts.md#infrastructure-as-code-and-pets-vs-cattle), [redundancy, multi-cloud and sovereignty](./concepts.md#redundancy-multi-cloud-and-sovereignty)
 * [What cloud native means (and does not)](./concepts.md#what-cloud-native-means-and-does-not) and [the four architectural constraints](./concepts.md#the-four-architectural-constraints)
+* [Decoupling compute and storage, and APIs](./concepts.md#decoupling-compute-and-storage-and-apis), [monoliths, microservices and the distributed monolith](./concepts.md#monoliths-microservices-and-the-distributed-monolith)
 * [Containerized legacy vs cloud native: the twelve-factor app](./concepts.md#containerized-legacy-vs-cloud-native-the-twelve-factor-app)
 * [DevOps, platform engineering and SRE](./concepts.md#devops-platform-engineering-and-sre) and [the CNCF landscape as layers](./concepts.md#the-cncf-landscape-as-layers)
 
 Afternoon:
 
+* [Why orchestration: Compose, Swarm, Kubernetes and managed clusters](./concepts.md#why-orchestration-compose-swarm-kubernetes-and-managed-clusters)
 * [Containers and isolation](./concepts.md#containers-and-isolation)
 * [Image vs container](./concepts.md#image-vs-container), [containers are not (only) Docker](./concepts.md#containers-are-not-only-docker), [layers and build caching](./concepts.md#layers-and-build-caching), [tags vs digests](./concepts.md#tags-vs-digests)
 * [Immutability](./concepts.md#immutability) and [configuration outside the image](./concepts.md#configuration-outside-the-image)
