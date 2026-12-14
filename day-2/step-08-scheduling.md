@@ -1,5 +1,7 @@
 # Step 8 – Scheduling: Where does my Pod go?
 
+> Background: [the scheduler and node affinity](./concepts.md#the-scheduler-and-node-affinity), [taints and tolerations](./concepts.md#taints-and-tolerations), [Pod anti-affinity](./concepts.md#pod-anti-affinity-and-the-rolling-update-deadlock), [topology spread constraints](./concepts.md#topology-spread-constraints).
+
 ![Scheduling](/img/day-2/08-scheduling-01.jpg)
 ---
 ![Taints & Tolerations](/img/day-2/08-scheduling-02.jpg)

@@ -1,5 +1,7 @@
 # Step 1 – Ingress and Gateway API
 
+> Background: [Ingress and Ingress controllers](./concepts.md#ingress-and-ingress-controllers), [Gateway API](./concepts.md#gateway-api-gatewayclass-gateway-and-httproute), [path rewriting with URLRewrite](./concepts.md#path-rewriting-with-urlrewrite), [ingress-nginx retirement and Traefik on k3s](./concepts.md#ingress-nginx-retirement-and-traefik-on-k3s).
+
 Before diving into complex resilience patterns, we need a reliable way to expose our services.
 Up to now, we've experimented with `kubectl port-forward` or simple LoadBalancers. In a real platform, we put a **reverse proxy** at the edge of the cluster.
 
@@ -40,7 +42,7 @@ k3d cluster create day3 --image rancher/k3s:v1.37.3-k3s1 --agents 2 -p "8080:80@
 > **If the create fails** with a port error, something else is using port 8080 (another process, or a cluster from a previous day).
 > Check with `lsof -i :8080` (macOS/Linux) or `netstat -ano | findstr :8080` (Windows), stop it, and retry.
 
-Import the Day 3 images (you built them with `scripts/build-all.sh`):
+All the images of the course are built with `scripts/build-all.sh` (if you have not run it yet, run it now, it takes a few minutes). Import the Day 3 images into the cluster:
 
 ```bash
 scripts/import-day.sh 3 day3
@@ -226,6 +228,8 @@ Both APIs can coexist, but we want to prove the HTTPRoutes do the work, so remov
 kubectl delete -f k8s/day-3/ingress.yaml
 curl -i localhost:8080/log      # now a 404 from Traefik
 ```
+
+Traefik needs a second or two to drop the route: if you still get `200`, wait a moment and repeat the `curl`.
 
 ### 3.3 Create the Gateway
 

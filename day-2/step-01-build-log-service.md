@@ -1,5 +1,7 @@
 # Step 1 – Build and Deploy the Log Service
 
+> Background: [configuration outside the image](../day-1/concepts.md#configuration-outside-the-image) and [getting local images into the cluster](../day-1/concepts.md#getting-local-images-into-the-cluster) (Day 1).
+
 ## Objectives
 
 In Day 1, you used a pre-built `echo-service`.

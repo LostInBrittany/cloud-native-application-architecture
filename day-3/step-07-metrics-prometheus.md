@@ -1,5 +1,7 @@
 # Step 7 – Metrics with Prometheus & Grafana
 
+> Background: [metric types](./concepts.md#metric-types-counter-gauge-histogram), [RED and USE](./concepts.md#red-and-use), [label cardinality](./concepts.md#label-cardinality), [Prometheus and PromQL basics](./concepts.md#prometheus-scraping-and-promql-basics).
+
 We have Logs (The "What"). Now we need Metrics (The "Trends").
 
 ## 1. The Theory: What to Measure?

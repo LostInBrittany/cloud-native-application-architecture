@@ -12,12 +12,19 @@ app.get('/health', (req, res) => {
 app.get('/compute', async (req, res) => {
   const workUnits = parseInt(req.query.work) || 100;
   const start = Date.now();
-  
+
+  // Stop computing if the client goes away (timeout, Ctrl+C, load test ended):
+  // otherwise abandoned requests keep burning CPU and the load never decreases.
+  // (We listen on res, not req: since Node 16, req emits 'close' as soon as the
+  // request is fully read, long before the client leaves.)
+  let aborted = false;
+  res.on('close', () => { if (!res.writableFinished) aborted = true; });
+
   let result = 0;
   
   // Break work into chunks that yield control
   async function doWork(remaining) {
-    if (remaining <= 0) return;
+    if (remaining <= 0 || aborted) return;
     
     // Do a small chunk of CPU work (non-blocking)
     for (let i = 0; i < 100000; i++) {
@@ -32,7 +39,9 @@ app.get('/compute', async (req, res) => {
   }
   
   await doWork(workUnits);
-  
+
+  if (aborted) return;
+
   const duration = Date.now() - start;
   res.json({ result, duration, workUnits });
 });

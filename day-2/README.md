@@ -16,6 +16,21 @@ At the end of this day, you should be able to:
 
 Day 2 is about treating Kubernetes not as a “container runner”, but as an **application platform**.
 
+> New to these ideas? Read [concepts.md](./concepts.md) first.
+
+### Concepts you'll meet today
+
+Each one is explained in [concepts.md](./concepts.md):
+
+* [Nodes and the control plane](./concepts.md#nodes-and-the-control-plane), [namespaces](./concepts.md#namespaces), [servicelb and host-port clashes](./concepts.md#servicelb-and-host-port-clashes)
+* [Inspecting running containers: exec and ephemeral containers](./concepts.md#inspecting-running-containers-exec-and-ephemeral-containers)
+* [Requests and limits](./concepts.md#requests-and-limits), [CPU throttling vs OOMKill](./concepts.md#cpu-throttling-vs-oomkill), [QoS classes](./concepts.md#qos-classes), [requests without CPU limits](./concepts.md#requests-without-cpu-limits)
+* [ConfigMaps and Secrets](./concepts.md#configmaps-and-secrets), [Secrets are not encrypted](./concepts.md#secrets-are-not-encrypted), [env vars vs mounted files](./concepts.md#env-vars-vs-mounted-files)
+* [Rollouts and revisions](./concepts.md#rollouts-and-revisions)
+* [Liveness, readiness and startup probes](./concepts.md#liveness-readiness-and-startup-probes), [PID 1, SIGTERM and graceful shutdown](./concepts.md#pid-1-sigterm-and-graceful-shutdown)
+* [The scheduler and node affinity](./concepts.md#the-scheduler-and-node-affinity), [taints and tolerations](./concepts.md#taints-and-tolerations), [Pod anti-affinity and the rolling-update deadlock](./concepts.md#pod-anti-affinity-and-the-rolling-update-deadlock), [topology spread constraints](./concepts.md#topology-spread-constraints)
+* [Helm: charts, releases and values](./concepts.md#helm-charts-releases-and-values), [supply chain: pinning and the Bitnami change](./concepts.md#supply-chain-pinning-and-the-bitnami-change)
+
 ---
 
 ## Context

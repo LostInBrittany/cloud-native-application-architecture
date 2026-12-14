@@ -13,6 +13,8 @@ In this step, you will:
 
 ## Context: The Application Architecture
 
+> Background: [Cluster DNS and service discovery](./concepts.md#cluster-dns-and-service-discovery)
+
 We are building a tiny distributed system:
 
 ```mermaid
@@ -94,6 +96,8 @@ spec:
 
 ### Port 8080 can only be used once
 
+> Background: [ClusterIP vs LoadBalancer, and host ports](./concepts.md#clusterip-vs-loadbalancer-and-host-ports)
+
 Remember that in Step 2 `echo-service` is a `LoadBalancer` on port 8080, and that your cluster publishes **one** host port 8080. In k3s, each `LoadBalancer` Service claims its port on the node, so a second `LoadBalancer` on port 8080 would stay stuck in `<pending>`.
 
 This is a lesson about **host ports**: they are a scarce, shared resource. (On a real cloud, every LoadBalancer gets its own IP address and the problem does not exist. It is also why, later in the course, we will route many services through a single entry point.)
@@ -170,6 +174,8 @@ This confirms that **Service Discovery** is working!
 
 ## Optional: Observe Load Balancing in Action
 
+> Background: [Connection-level load balancing](./concepts.md#connection-level-load-balancing)
+
 If we scale **Service B**, the Service in front of it spreads traffic between the instances.
 
 1. **Scale Service B**:
@@ -210,7 +216,7 @@ If we scale **Service B**, the Service in front of it spreads traffic between th
    curl http://localhost:8080/info
    ```
 
-   `serviceB` now reports an error: Service A is looking at a wrong address. Put the correct value back:
+   Wait for the new Pod to be ready (the command may take a few seconds). The `curl` then also takes about 7 seconds to answer, because nothing listens on port 9999 and the connection attempt has to time out. `serviceB` now reports an error: Service A is looking at a wrong address. Put the correct value back:
 
    ```bash
    kubectl set env deployment/service-a SERVICE_B_URL=http://service-b:8080

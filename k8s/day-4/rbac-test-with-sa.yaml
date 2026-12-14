@@ -4,8 +4,9 @@ metadata:
   name: api-spy
   namespace: default
 spec:
-  serviceAccountName: monitor-sa  # UPDATED: Use our custom identity
+  serviceAccountName: monitor-sa  # UPDATED: use our custom identity
   containers:
   - name: spy
-    image: bitnami/kubectl:latest
-    command: ["sleep", "3600"]
+    image: registry.k8s.io/kubectl:v1.37.3
+    # Same as before: "kubectl proxy" only keeps the container alive (no shell, no sleep)
+    command: ["/bin/kubectl", "proxy", "--port=8001"]

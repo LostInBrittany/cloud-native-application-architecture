@@ -1,5 +1,7 @@
 # Step 9 – Helm: The Package Manager for Kubernetes
 
+> Background: [Helm: charts, releases and values](./concepts.md#helm-charts-releases-and-values), [supply chain: pinning and the Bitnami change](./concepts.md#supply-chain-pinning-and-the-bitnami-change).
+
 > **Optional (for fast finishers).** This step is not needed for Days 3 and 4 (they install their own charts with exact instructions). Do it if you finished Step 8 early.
 
 ## Concept
@@ -223,8 +225,10 @@ Uninstall the release, and delete the client Pod (it was created with `kubectl r
 
 ```bash
 helm uninstall my-db
-kubectl delete pod redis-client
+kubectl delete pod redis-client --now
 ```
+
+(`--now` skips the 30-second grace period: the client runs `sleep` as PID 1, which ignores `SIGTERM`, exactly the situation described in Step 7.)
 
 Everything Helm created is gone: the StatefulSet, Pod, Services, ConfigMaps and the Secret. (A PVC, if you had enabled persistence, would remain until you delete it.)
 

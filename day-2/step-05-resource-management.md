@@ -1,5 +1,7 @@
 # Step 5 – Resource Management: Requests and Limits
 
+> Background: [requests and limits](./concepts.md#requests-and-limits), [CPU throttling vs OOMKill](./concepts.md#cpu-throttling-vs-oomkill), [QoS classes](./concepts.md#qos-classes), [requests without CPU limits](./concepts.md#requests-without-cpu-limits).
+
 ![Resource Management](/img/day-2/05-resource-management-01.jpg)
 --- 
 ![Requests & Limits](/img/day-2/05-resource-management-02.jpg)

@@ -1,5 +1,7 @@
 # Step 6 – Centralized Logging
 
+> Background: [log shipping: Fluent Bit, Loki and LogQL](./concepts.md#log-shipping-fluent-bit-loki-and-logql), [structured logging](./concepts.md#structured-logging), [correlating logs and traces](./concepts.md#correlating-logs-and-traces).
+
 ## 1. The Problem with `kubectl logs`
 
 `kubectl logs -f my-pod` works great for one pod. But what happens at scale?
@@ -66,6 +68,8 @@ We will use Helm to deploy Loki, Fluent Bit, and Grafana. Every value we change 
 > The Grafana charts (Loki, Grafana, Tempo) moved in 2026 from the old `grafana` Helm repository to **`grafana-community`**; do not use `grafana/loki` or `grafana/grafana`.
 
 ### Task 3.1: Add Repos & Namespace
+
+(Helm was installed in Day 1, [Step 0](../day-1/step-00-local-setup.md#4-helm-package-manager-for-kubernetes).)
 
 1.  Add repositories:
     ```bash
@@ -347,6 +351,7 @@ We have configured Grafana to be accessible at `http://localhost:8080/grafana`.
 2.  Login with:
     *   User: `admin`
     *   Password: `admin` (configured in the values file)
+3.  Grafana then asks you to change the default password. This is a throwaway local cluster: click **Skip**.
 
 ### Task 4.1: Look at the Provisioned Data Sources
 

@@ -43,11 +43,11 @@ patches:
 # Patch: ConfigMap for dev environment (debug logging, features on)
   - path: config-patch.yaml
 
-# Patch: Ingress hostname for dev
+# Patch: HTTPRoute hostname for dev
   - target:
-      kind: Ingress
-      name: compute-service-ingress
+      kind: HTTPRoute
+      name: compute-service
     patch: |-
       - op: replace
-        path: /spec/rules/0/host
+        path: /spec/hostnames/0
         value: dev.localhost

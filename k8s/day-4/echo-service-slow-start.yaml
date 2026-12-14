@@ -1,19 +1,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: echo-service
+  name: echo-service-slow
   namespace: production
   labels:
-    app: echo-service
+    app: echo-service-slow
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: echo-service
+      app: echo-service-slow
   template:
     metadata:
       labels:
-        app: echo-service
+        app: echo-service-slow
     spec:
       securityContext:
         runAsNonRoot: true
@@ -22,26 +22,28 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: echo-service
+        - name: echo-service-slow
           image: echo-service-slow-start:latest
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
           env:
             - name: APP_NAME
-              value: "echo-service"
+              value: "echo-service-slow"
             - name: PORT
               value: "8080"
             - name: STARTUP_DELAY_MS
               value: "30000"  # 30 seconds
+            - name: FLAKY_RATE
+              value: "0"
             - name: OTEL_SERVICE_NAME
-              value: "echo-service"
+              value: "echo-service-slow"
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: "http://tempo.monitoring.svc.cluster.local:4317"
             - name: OTEL_EXPORTER_OTLP_PROTOCOL
               value: "grpc"
             - name: OTEL_TRACES_EXPORTER
-              value: "otlp"
+              value: "none"  # Day 4 has no Tempo: "otlp" here would only log exporter errors
             - name: OTEL_METRICS_EXPORTER
               value: "none"
             - name: OTEL_LOGS_EXPORTER
@@ -99,14 +101,14 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: echo-service
+  name: echo-service-slow
   namespace: production
   labels:
-    app: echo-service
+    app: echo-service-slow
 spec:
   type: ClusterIP
   selector:
-    app: echo-service
+    app: echo-service-slow
   ports:
     - name: http
       port: 8080

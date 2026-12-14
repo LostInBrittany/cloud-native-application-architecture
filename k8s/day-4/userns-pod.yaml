@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: userns-test
+spec:
+  hostUsers: false  # Use a user namespace: container root is an unprivileged user on the node
+  containers:
+    - name: app
+      image: busybox:1.37
+      command: ["sh", "-c", "cat /proc/self/uid_map; sleep 3600"]

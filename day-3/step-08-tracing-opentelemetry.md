@@ -1,5 +1,7 @@
 # Step 8 – Distributed Tracing with OpenTelemetry & Tempo
 
+> Background: [traces and spans](./concepts.md#traces-and-spans), [context propagation and traceparent](./concepts.md#context-propagation-and-traceparent), [OpenTelemetry: API, SDK and zero-code](./concepts.md#opentelemetry-api-sdk-and-zero-code-instrumentation), [OTEL variables, OTLP, Tempo and the collector](./concepts.md#otel-environment-variables-otlp-tempo-and-the-collector), [correlating logs and traces](./concepts.md#correlating-logs-and-traces).
+
 Logs tell you *what* happened. Metrics tell you *trends*. **Tracing tells you *where* time was spent.**
 
 ## 1. The Theory: Spans and Traces
@@ -189,7 +191,7 @@ Tempo was provisioned in `grafana-values.yaml` (step 6), with the fixed UID `tem
     curl -s "http://localhost:3200/api/search/tag/service.name/values"
     kill %1
     ```
-    The first call lists recent traces (`traceID`, `rootServiceName`, `durationMs`). The second must contain both `log-service` and `echo-service`. If the list is empty, wait about 15 seconds after the requests and retry; if it stays empty, check `kubectl logs deploy/log-service` for OpenTelemetry errors and that `OTEL_EXPORTER_OTLP_ENDPOINT` points to `tempo.monitoring.svc.cluster.local:4317`.
+    The first call lists recent traces (`traceID`, `rootServiceName`, `durationMs`). Prometheus scrapes `/metrics` every 5 s, so the list also contains `GET /metrics` traces: ignore them. The second must contain both `log-service` and `echo-service`. If the list is empty, wait about 15 seconds after the requests and retry; if it stays empty, check `kubectl logs deploy/log-service` for OpenTelemetry errors and that `OTEL_EXPORTER_OTLP_ENDPOINT` points to `tempo.monitoring.svc.cluster.local:4317`.
 
 3.  **Explore traces in Grafana** ([http://localhost:8080/grafana](http://localhost:8080/grafana)):
     *   Go to **Explore** and select the **Tempo** data source

@@ -1,5 +1,7 @@
 # Day 4 Final Challenge: The Production Incident
 
+> Background: [triage and root cause analysis](./concepts.md#triage-and-root-cause-analysis), [the incident report and the blameless postmortem](./concepts.md#the-incident-report-and-the-blameless-postmortem).
+
 ## Scenario: Friday Afternoon, 4:47 PM
 
 You're the on-call engineer for **CloudMart**, an e-commerce platform. Your phone buzzes with alerts:
@@ -329,7 +331,7 @@ Which service answers? Which one does not?
 
 ```bash
 # For each pod, check environment variables
-kubectl exec -n cloudmart <pod-name> -- env | grep -E "URL|HOST|PORT|DB"
+kubectl exec -n cloudmart <pod-name> -- env | sort
 ```
 
 Does every dependency URL match an existing Service name and port?

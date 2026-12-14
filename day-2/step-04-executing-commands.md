@@ -1,5 +1,7 @@
 # Step 4 – Executing Commands in Running Containers
 
+> Background: [inspecting running containers](./concepts.md#inspecting-running-containers-exec-and-ephemeral-containers).
+
 ![Executing commands](/img/day-2/04-executing-commands-01.jpg)
 ---
 ![Executing commands](/img/day-2/04-executing-commands-02.jpg)
@@ -112,10 +114,11 @@ exit
 Our image is based on Alpine, so it has `sh` and `wget`. Hardened images (distroless, scratch) have **no shell at all**, and `kubectl exec` cannot help. For that case, Kubernetes can attach a temporary **ephemeral container** with your own tools to a running Pod:
 
 ```bash
-kubectl debug -it <pod-name> --image=busybox:1.37 --target=log-service
+kubectl debug -it <pod-name> --image=busybox:1.37 --target=log-service --profile=general
 ```
 
 * `--image=busybox:1.37`: the toolbox image (pinned, like every image in this course).
+* `--profile=general`: the debugging profile to use. Without it, kubectl 1.3x prints a deprecation warning about the `legacy` profile (the default for now).
 * `--target=log-service`: share the process namespace of the `log-service` container, so you can see its processes. The Pod also shares one network namespace, so `wget -qO- localhost:8080` reaches the app.
 
 Try `ps aux` and `wget -qO- localhost:8080` in the debug shell, then `exit`. The application container was never touched or restarted.

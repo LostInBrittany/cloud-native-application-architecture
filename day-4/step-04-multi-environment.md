@@ -1,5 +1,7 @@
 # Step 4 – Multi-Environment Strategy
 
+> Background: [Kustomize](./concepts.md#kustomize-base-overlays-and-patches), [Kustomize or Helm](./concepts.md#kustomize-or-helm), [who owns the replica count](./concepts.md#who-owns-the-replica-count), [environment promotion](./concepts.md#environment-promotion).
+
 ## Overview
 
 In production, you rarely have just one environment. You typically have:
@@ -39,10 +41,10 @@ k8s/
 ```
 
 **Problems:**
-- ❌ Duplication: 1200 lines × 3 = 3600 lines
-- ❌ Maintenance nightmare: Bug fix requires editing 3 files
-- ❌ Drift: Dev and prod diverge over time
-- ❌ No single source of truth
+- Duplication: 1200 lines × 3 = 3600 lines
+- Maintenance nightmare: a bug fix requires editing 3 files
+- Drift: dev and prod diverge over time
+- No single source of truth
 
 ---
 
@@ -86,15 +88,27 @@ k8s/
 
 ## 3. Hands-On: Multi-Environment Setup
 
-### 3.1 Create the Base
+The repo ships the Kustomize tree for `compute-service` in `k8s/day-4/multi-env/`: one `base/` and three `overlays/` (dev, staging, prod). As in the previous steps, you **read** the files and then apply them. Notice how little each overlay contains.
 
-First, create the base directory with common manifests:
-
-```bash
-mkdir -p k8s/day-4/multi-env/base
+```
+k8s/day-4/multi-env/
+├── base/
+│   ├── kustomization.yaml
+│   ├── compute-service.yaml
+│   └── app-config.yaml
+└── overlays/
+    ├── dev/
+    │   ├── kustomization.yaml
+    │   └── config-patch.yaml
+    ├── staging/
+    │   └── kustomization.yaml
+    └── prod/
+        └── kustomization.yaml
 ```
 
-Create `k8s/day-4/multi-env/base/compute-service.yaml`:
+### 3.1 The Base
+
+`base/compute-service.yaml` is the common Deployment and Service. It includes all the security hardening of Step 1 (non-root user, read-only filesystem, dropped capabilities, seccomp profile). `replicas: 1` is only a default that every overlay overrides:
 
 ```yaml
 apiVersion: apps/v1
@@ -122,7 +136,7 @@ spec:
       containers:
         - name: compute-service
           image: compute-service:latest
-          imagePullPolicy: IfNotPresent  # Required for k3d imported images
+          imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
           env:
@@ -166,9 +180,19 @@ spec:
       targetPort: 8080
 ```
 
-**Note:** This base manifest includes all security hardening from Day 4 Step 1 (non-root user, read-only filesystem, dropped capabilities, seccomp profile).
+`base/app-config.yaml` is a ConfigMap with the default settings (the production values):
 
-Create `k8s/day-4/multi-env/base/kustomization.yaml`:
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  LOG_LEVEL: "info"
+  FEATURE_FLAG_X: "off"
+```
+
+And `base/kustomization.yaml` lists what the base is made of:
 
 ```yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -176,15 +200,12 @@ kind: Kustomization
 
 resources:
   - compute-service.yaml
+  - app-config.yaml
 ```
 
-### 3.2 Create Dev Overlay
+### 3.2 The Dev Overlay
 
-```bash
-mkdir -p k8s/day-4/multi-env/overlays/dev
-```
-
-Create `k8s/day-4/multi-env/overlays/dev/kustomization.yaml`:
+`overlays/dev/kustomization.yaml` puts everything in the `dev` namespace, scales down to 1 replica and lowers the resource requests (to save resources). It also applies the ConfigMap patch:
 
 ```yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -216,15 +237,26 @@ patches:
       - op: replace
         path: /spec/template/spec/containers/0/resources/requests/cpu
         value: "50m"
+
+# Patch: ConfigMap for dev environment
+  - path: config-patch.yaml
 ```
 
-### 3.3 Create Staging Overlay
+The patches of the first two entries are **JSON patches** (`op: replace` on an exact path). The last entry, `path: config-patch.yaml`, is a **strategic merge patch**: a partial ConfigMap, merged on top of the base one:
 
-```bash
-mkdir -p k8s/day-4/multi-env/overlays/staging
+```yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  LOG_LEVEL: "debug"  # More verbose in dev
+  FEATURE_FLAG_X: "on"  # Test new features in dev
 ```
 
-Create `k8s/day-4/multi-env/overlays/staging/kustomization.yaml`:
+### 3.3 The Staging Overlay
+
+Staging mirrors production but with fewer replicas:
 
 ```yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -246,13 +278,9 @@ patches:
         value: 2
 ```
 
-### 3.4 Create Production Overlay
+### 3.4 The Production Overlay
 
-```bash
-mkdir -p k8s/day-4/multi-env/overlays/prod
-```
-
-Create `k8s/day-4/multi-env/overlays/prod/kustomization.yaml`:
+Production: 5 replicas and higher resources, in the `production` namespace we created in Step 1:
 
 ```yaml
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -322,27 +350,47 @@ kubectl kustomize k8s/day-4/multi-env/overlays/prod
 ```bash
 kubectl create namespace dev
 kubectl create namespace staging
-# production namespace already exists from earlier steps
+# the production namespace already exists from Step 1
 ```
 
-### 4.3 Important: Delete Existing Deployments
+### 4.3 See What Would Change: `kubectl diff -k`
 
-**If you have existing deployments**, you must delete them first due to Kubernetes selector immutability:
+`production` already contains a `compute-service` from Step 2. Before replacing it, ask the cluster what the overlay would change, **without changing anything**:
 
 ```bash
-# Delete existing deployments (if any)
-kubectl delete deployment compute-service -n dev --ignore-not-found=true
-kubectl delete deployment compute-service -n staging --ignore-not-found=true
-kubectl delete deployment compute-service -n production --ignore-not-found=true
+kubectl diff -k k8s/day-4/multi-env/overlays/prod
 ```
 
-**Why?** Kubernetes deployment selectors are immutable. If a deployment already exists with a different selector configuration, you'll get an error like:
+(`kubectl diff` exits with status 1 when there are differences; this is not an error.) The output is a unified diff. Among other lines you will see:
 
 ```
-The Deployment "compute-service" is invalid: spec.selector: Invalid value: ... field is immutable
+-  replicas: 2
++  replicas: 5
+...
++        - name: APP_NAME
++          value: compute-service
+...
+-            memory: 128Mi
++            memory: 256Mi
 ```
 
-### 4.4 Deploy to Each Environment
+Make `kubectl diff -k` a habit before every `apply -k` in a shared environment.
+
+### 4.4 Important: the HPA Fights the Overlay
+
+Look at the first difference again: `replicas: 2` becomes `5`. Why is the live value 2? Because **the HPA from Step 2 owns the replica count** (2 is its minimum). If we apply the production overlay while the HPA exists, the two fight: the overlay sets `replicas: 5`, then the HPA (seeing very little CPU) scales it back down to its minimum, and every later `apply -k` sets it to 5 again. The manifest says one thing, the autoscaler another.
+
+The rule: **when a Deployment is managed by an HPA, its manifest should not set `replicas`** (or you should not use an HPA in that environment). In this tree we want the fixed 5 replicas of the production overlay, so we delete the Step 2 HPA first:
+
+```bash
+kubectl delete hpa compute-service-hpa -n production
+```
+
+(In a real setup you would instead remove `replicas` from the base and the overlays, and ship an HPA with each overlay that needs one: see Section 7.2.)
+
+> **Note on selector immutability.** A Deployment's `spec.selector` cannot be changed after creation. Here the overlay keeps the same labels (`app: compute-service`) as the Step 2 Deployment, so `apply` updates it in place. If you ever see `The Deployment "compute-service" is invalid: spec.selector: ... field is immutable`, delete the Deployment (`kubectl delete deployment compute-service -n <namespace>`) and apply again.
+
+### 4.5 Deploy to Each Environment
 
 ```bash
 # Deploy to dev
@@ -357,7 +405,7 @@ kubectl apply -k k8s/day-4/multi-env/overlays/prod
 
 **Note:** The `-k` flag tells kubectl to use Kustomize.
 
-### 4.5 Verify Deployments
+### 4.6 Verify Deployments
 
 ```bash
 # Check dev (1 replica, small resources)
@@ -370,7 +418,7 @@ kubectl get pods -n staging
 
 # Check production (5 replicas, large resources)
 kubectl get deployment compute-service -n production
-kubectl get pods -n production
+kubectl get pods -n production -l app=compute-service
 ```
 
 You should see:
@@ -386,124 +434,184 @@ All from the same base configuration!
 
 ### 5.1 ConfigMaps per Environment
 
-Create environment-specific ConfigMaps:
-
-**Base ConfigMap** (`k8s/day-4/multi-env/base/app-config.yaml`):
-
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: app-config
-data:
-  LOG_LEVEL: "info"
-  FEATURE_FLAG_X: "off"
-```
-
-**Dev Overlay** (`k8s/day-4/multi-env/overlays/dev/config-patch.yaml`):
-
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: app-config
-data:
-  LOG_LEVEL: "debug"  # More verbose in dev
-  FEATURE_FLAG_X: "on"  # Test new features in dev
-```
-
-The dev overlay patch is already configured in `overlays/dev/kustomization.yaml` (we added it earlier).
-
-**Deploy and verify:**
+We already met it in Section 3: the base ConfigMap holds the production values, and the dev overlay patches it with `config-patch.yaml` (debug logging, experimental feature on). Check the result in the cluster:
 
 ```bash
-# Deploy to dev with ConfigMap
-kubectl apply -k k8s/day-4/multi-env/overlays/dev
-
-# Check the ConfigMap in dev namespace
+# Dev: patched values
 kubectl get configmap app-config -n dev -o yaml
-```
 
-You should see:
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: app-config
-  namespace: dev
-data:
-  LOG_LEVEL: "debug"      # ← Overridden for dev
-  FEATURE_FLAG_X: "on"    # ← Overridden for dev
-```
-
-**Compare with production:**
-
-```bash
-# Deploy to production (uses base ConfigMap)
-kubectl apply -k k8s/day-4/multi-env/overlays/prod
-
-# Check the ConfigMap in production namespace
+# Production: base values
 kubectl get configmap app-config -n production -o yaml
 ```
 
-You should see:
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: app-config
-  namespace: production
-data:
-  LOG_LEVEL: "info"       # ← Base value
-  FEATURE_FLAG_X: "off"   # ← Base value
-```
+You should see `LOG_LEVEL: debug` and `FEATURE_FLAG_X: "on"` in dev, and `LOG_LEVEL: info` and `FEATURE_FLAG_X: "off"` in production.
 
 **Key Takeaway:** Same base, different values per environment. Dev gets debug logging and experimental features, production stays stable.
 
-
 ### 5.2 Image Tags per Environment
 
-Use different image tags for each environment to control which version gets deployed.
-
-**Step 1: Build and tag the image**
+Use different image tags for each environment to control which version gets deployed. The final version of our tree, `k8s/day-4/multi-env-final/`, adds an `images:` block to each overlay (and the HTTPRoute of Section 5.3). You can see exactly what it adds:
 
 ```bash
-# Build the image once
-docker build -t compute-service:latest services/day-4/compute-service
-
-# Create environment-specific tags (same image, different names)
-docker tag compute-service:latest compute-service:dev-latest
-docker tag compute-service:latest compute-service:v1.2.3-rc1  # Release candidate for staging
-docker tag compute-service:latest compute-service:v1.2.2      # Stable version for production
-
-# Import all tags to k3d
-k3d image import compute-service:dev-latest -c day4
-k3d image import compute-service:v1.2.3-rc1 -c day4
-k3d image import compute-service:v1.2.2 -c day4
+diff -r k8s/day-4/multi-env k8s/day-4/multi-env-final
 ```
 
-**Step 2: Configure Kustomize to use different tags per environment**
+The three tags are the **same image** under different names. `scripts/build-all.sh` created them, and `scripts/import-day.sh 4 day4` imported them into the cluster. By hand, it would be:
 
-Update each overlay's `kustomization.yaml`:
+```bash
+docker tag compute-service:latest compute-service:dev-latest
+docker tag compute-service:latest compute-service:v1.2.3-rc1   # release candidate for staging
+docker tag compute-service:latest compute-service:v1.2.2       # stable version for production
+
+k3d image import compute-service:dev-latest compute-service:v1.2.3-rc1 compute-service:v1.2.2 -c day4
+```
+
+The dev overlay of the final tree (the new part is the `images:` block, and the extra limits patch):
 
 ```yaml
-# In overlays/dev/kustomization.yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: dev
+
+resources:
+  - ../../base
+
+# Dev: Use latest image tag
 images:
   - name: compute-service
     newName: compute-service
     newTag: dev-latest
 
-# In overlays/staging/kustomization.yaml
+# Patch: Scale down for dev (save resources)
+patches:
+  - target:
+      kind: Deployment
+      name: compute-service
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1
+
+# Patch: Lower resource requests for dev
+  - target:
+      kind: Deployment
+      name: compute-service
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: "64Mi"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: "50m"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: "128Mi"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: "100m"
+
+# Patch: ConfigMap for dev environment (debug logging, features on)
+  - path: config-patch.yaml
+
+# Patch: HTTPRoute hostname for dev
+  - target:
+      kind: HTTPRoute
+      name: compute-service
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: dev.localhost
+```
+
+The staging overlay uses `newTag: v1.2.3-rc1` and the production overlay `newTag: v1.2.2`:
+
+```yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: staging
+
+resources:
+  - ../../base
+
+# Staging: Use release candidate image
 images:
   - name: compute-service
     newName: compute-service
     newTag: v1.2.3-rc1
 
-# In overlays/prod/kustomization.yaml
+# Staging mirrors prod but with fewer replicas
+patches:
+  - target:
+      kind: Deployment
+      name: compute-service
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+
+# Patch: HTTPRoute hostname for staging
+  - target:
+      kind: HTTPRoute
+      name: compute-service
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: staging.localhost
+```
+
+```yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: production
+
+resources:
+  - ../../base
+
+# Production: Use stable pinned image version
 images:
   - name: compute-service
     newName: compute-service
     newTag: v1.2.2  # Pinned stable version
+
+# Production: High availability
+patches:
+  - target:
+      kind: Deployment
+      name: compute-service
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 5
+
+# Production: Higher resource limits
+  - target:
+      kind: Deployment
+      name: compute-service
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/memory
+        value: "256Mi"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/requests/cpu
+        value: "250m"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/memory
+        value: "512Mi"
+      - op: replace
+        path: /spec/template/spec/containers/0/resources/limits/cpu
+        value: "500m"
+
+# Patch: HTTPRoute hostname for production
+  - target:
+      kind: HTTPRoute
+      name: compute-service
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: production.localhost
 ```
 
 **What this achieves:**
@@ -515,139 +623,115 @@ images:
 
 ```bash
 # Check what image each environment will use
-kubectl kustomize k8s/day-4/multi-env/overlays/dev | grep "image:"
-kubectl kustomize k8s/day-4/multi-env/overlays/staging | grep "image:"
-kubectl kustomize k8s/day-4/multi-env/overlays/prod | grep "image:"
+kubectl kustomize k8s/day-4/multi-env-final/overlays/dev | grep "image:"
+kubectl kustomize k8s/day-4/multi-env-final/overlays/staging | grep "image:"
+kubectl kustomize k8s/day-4/multi-env-final/overlays/prod | grep "image:"
 ```
 
 **Best Practice:** Never use `:latest` in production. Always pin to a specific version (e.g., `v1.2.2`).
 
-### 5.3 Ingress per Environment
+### 5.3 HTTPRoute per Environment
 
-To access services via HTTP, create a base Ingress and patch the hostname per environment.
-
-**Base Ingress** (`k8s/day-4/multi-env-final/base/ingress.yaml`):
+To access each environment over HTTP, the final tree adds a base HTTPRoute (attached to the `web` Gateway of the `default` namespace) and each overlay patches the hostname. The route is the Gateway API equivalent of the Ingress we would have written a year ago:
 
 ```yaml
-apiVersion: networking.k8s.io/v1
-kind: Ingress
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
 metadata:
-  name: compute-service-ingress
-  annotations:
-    ingress.kubernetes.io/ssl-redirect: "false"
+  name: compute-service
 spec:
+  parentRefs:
+    - name: web
+      namespace: default
+  hostnames:
+    - localhost  # Will be patched per environment
   rules:
-    - host: localhost  # Will be patched per environment
-      http:
-        paths:
-          - path: /compute
-            pathType: Prefix
-            backend:
-              service:
-                name: compute-service
-                port:
-                  number: 8080
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /compute
+      backendRefs:
+        - name: compute-service
+          port: 8080
 ```
 
-**Add to base kustomization.yaml:**
+The base kustomization now lists it:
 
 ```yaml
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
 resources:
   - compute-service.yaml
   - app-config.yaml
-  - ingress.yaml  # Add this line
+  - httproute.yaml
 ```
 
-**Patch the hostname in each overlay's kustomization.yaml:**
-
-We use **JSON Patch** (not strategic merge) to modify only the hostname without losing the `http` section.
-
-**Dev overlay** (`k8s/day-4/multi-env-final/overlays/dev/kustomization.yaml`):
+Each overlay (see the files above) patches the hostname with an inline **JSON patch**, which replaces exactly one element and leaves the rest of the route intact:
 
 ```yaml
-patches:
-  # ... other patches ...
-  
-  # Patch: Ingress hostname for dev
   - target:
-      kind: Ingress
-      name: compute-service-ingress
+      kind: HTTPRoute
+      name: compute-service
     patch: |-
       - op: replace
-        path: /spec/rules/0/host
+        path: /spec/hostnames/0
         value: dev.localhost
 ```
 
-**Staging overlay** (`k8s/day-4/multi-env-final/overlays/staging/kustomization.yaml`):
+The Kustomize `namespace:` field puts each HTTPRoute in its own namespace, while its `parentRefs` keep pointing at the shared Gateway in `default`: this is exactly what `allowedRoutes.namespaces.from: All` made possible.
 
-```yaml
-patches:
-  # ... other patches ...
-  
-  # Patch: Ingress hostname for staging
-  - target:
-      kind: Ingress
-      name: compute-service-ingress
-    patch: |-
-      - op: replace
-        path: /spec/rules/0/host
-        value: staging.localhost
+**Why JSON Patch instead of Strategic Merge?** A strategic merge patch replaces whole lists (such as `hostnames`) and is easy to get wrong; a JSON patch modifies the exact field you name.
+
+**Before applying: one route too many.** In Step 1 we created a route in `production` (`production-routes`) that already sends `production.localhost/compute` to `compute-service`. The production overlay of the final tree adds a second one for the same host and path. Gateway API does not complain about such duplicates, and the controller silently keeps one of the two: a debugging nightmare. Delete the Step 1 route before applying the final tree (it also served `/echo` and `/log`, which we do not use for the rest of the day):
+
+```bash
+kubectl delete httproute production-routes -n production
 ```
 
-**Production overlay** (`k8s/day-4/multi-env-final/overlays/prod/kustomization.yaml`):
+**Apply the final tree** (same names as before, so the deployments are updated in place, and the routes and image tags are added):
 
-```yaml
-patches:
-  # ... other patches ...
-  
-  # Patch: Ingress hostname for production
-  - target:
-      kind: Ingress
-      name: compute-service-ingress
-    patch: |-
-      - op: replace
-        path: /spec/rules/0/host
-        value: production.localhost
+```bash
+kubectl diff -k k8s/day-4/multi-env-final/overlays/dev
+kubectl apply -k k8s/day-4/multi-env-final/overlays/dev
+kubectl apply -k k8s/day-4/multi-env-final/overlays/staging
+kubectl apply -k k8s/day-4/multi-env-final/overlays/prod
 ```
 
-**Why JSON Patch instead of Strategic Merge?**
-
-- **Strategic Merge Patch** (file-based): Merges entire objects, can accidentally remove nested fields
-- **JSON Patch** (inline): Surgical precision, modifies only the exact field specified
-
-In this case, a strategic merge patch would remove the `http` section when we only want to change the `host`. JSON Patch gives us the precision we need.
-
-**Test the Ingress:**
+**Test the routes:**
 
 ```bash
 # Test dev environment
-curl "http://dev.localhost:8080/compute?work=1000000"
+curl "http://dev.localhost:8080/compute?work=100"
 
 # Test staging environment
-curl "http://staging.localhost:8080/compute?work=1000000"
+curl "http://staging.localhost:8080/compute?work=100"
 
 # Test production environment
-curl "http://production.localhost:8080/compute?work=1000000"
+curl "http://production.localhost:8080/compute?work=100"
 ```
 
+(Without name resolution for `*.localhost`: `curl -H "Host: dev.localhost" "http://localhost:8080/compute?work=100"`.) The dev environment answers more slowly: its CPU limit is 100m, the production's is 500m.
+
 **Why this is better:**
-- ✅ DRY: Ingress rules defined once in base
-- ✅ Only hostname differs per environment
-- ✅ Less duplication, easier to maintain
-- ✅ JSON Patch ensures we don't lose nested fields
+- DRY: the route is defined once in the base
+- Only the hostname differs per environment
+- JSON Patch ensures we don't lose other fields
 
 Each environment is now accessible via its own hostname!
 
-### 5.4 Name Prefixes/Suffixes
+### 5.4 Name Prefixes/Suffixes (an alternative, not applied here)
 
-Add environment-specific prefixes:
+Kustomize can also rename every resource of an overlay with a prefix:
 
 ```yaml
 # In overlays/dev/kustomization.yaml
 namePrefix: dev-
 
-# Result: dev-compute-service, dev-log-service
+# Result: every resource of the overlay is renamed with the dev- prefix (the Deployment, the Service, ...)
 ```
+
+We do **not** use it in this tree: the namespaces already isolate the environments, so the resources keep the same name everywhere (`compute-service` in `dev`, `staging` and `production`), which keeps the commands and the dashboards identical. A prefix is useful when several environments share **one** namespace. If you applied it here, every command of Section 8.3 would need the prefixed names.
 
 ---
 
@@ -708,6 +792,7 @@ DB_NAME: "app_prod"
 # Dev: No HPA (fixed 1 replica)
 # Staging: HPA 2-5 replicas
 # Production: HPA 5-20 replicas
+# (and then no `replicas:` in the manifests of the environments that have an HPA)
 ```
 
 ### 7.3 Node Affinity for Cost Optimization
@@ -734,18 +819,18 @@ k8s/day-4/multi-env-final/
 │   ├── kustomization.yaml
 │   ├── compute-service.yaml
 │   ├── app-config.yaml
-│   └── ingress.yaml
+│   └── httproute.yaml
 └── overlays/
     ├── dev/
-    │   ├── kustomization.yaml (includes JSON patches for resources, ConfigMap, and Ingress hostname)
+    │   ├── kustomization.yaml (includes JSON patches for replicas, resources, image tag, ConfigMap, and HTTPRoute hostname)
     │   └── config-patch.yaml
     ├── staging/
-    │   └── kustomization.yaml (includes JSON patches for replicas and Ingress hostname)
+    │   └── kustomization.yaml (includes JSON patches for replicas, image tag and HTTPRoute hostname)
     └── prod/
-        └── kustomization.yaml (includes JSON patches for replicas, resources, and Ingress hostname)
+        └── kustomization.yaml (includes JSON patches for replicas, resources, image tag, and HTTPRoute hostname)
 ```
 
-**Note:** Ingress hostname patches are inline JSON patches in each `kustomization.yaml`, not separate files.
+**Note:** The HTTPRoute hostname patches are inline JSON patches in each `kustomization.yaml`, not separate files.
 
 ### 8.2 Deployment Workflow
 
@@ -753,30 +838,33 @@ k8s/day-4/multi-env-final/
 # 1. Make changes to base
 vim k8s/day-4/multi-env-final/base/compute-service.yaml
 
-# 2. Deploy to dev first
+# 2. See what would change in dev, then deploy it
+kubectl diff -k k8s/day-4/multi-env-final/overlays/dev
 kubectl apply -k k8s/day-4/multi-env-final/overlays/dev
 
 # 3. Test in dev
-curl "http://dev.localhost:8080/compute?work=1000000"
+curl "http://dev.localhost:8080/compute?work=100"
 
 # 4. If good, promote to staging
+kubectl diff -k k8s/day-4/multi-env-final/overlays/staging
 kubectl apply -k k8s/day-4/multi-env-final/overlays/staging
 
 # 5. Test in staging
-curl "http://staging.localhost:8080/compute?work=1000000"
+curl "http://staging.localhost:8080/compute?work=100"
 
 # 6. If good, promote to production
+kubectl diff -k k8s/day-4/multi-env-final/overlays/prod
 kubectl apply -k k8s/day-4/multi-env-final/overlays/prod
 
 # 7. Test in production
-curl "http://production.localhost:8080/compute?work=1000000"
+curl "http://production.localhost:8080/compute?work=100"
 ```
 
 ### 8.3 Verify Everything Works
 
-Let's verify that all the multi-environment features are working correctly.
+Let's verify that all the multi-environment features are working correctly. In every command, the resource is `compute-service` and the **namespace** (`dev`, `staging`, `production`) tells the environments apart.
 
-**Step 1: Deploy all environments**
+**Step 1: Deploy all environments** (if you have not already done so in Section 5.3)
 
 ```bash
 # Deploy to all three environments
@@ -789,9 +877,9 @@ kubectl apply -k k8s/day-4/multi-env-final/overlays/prod
 
 ```bash
 # Check replicas in each environment
-kubectl get deployment dev-compute-service -n dev -o jsonpath='{.spec.replicas}' && echo " replicas in dev"
-kubectl get deployment staging-compute-service -n staging -o jsonpath='{.spec.replicas}' && echo " replicas in staging"
-kubectl get deployment prod-compute-service -n production -o jsonpath='{.spec.replicas}' && echo " replicas in production"
+kubectl get deployment compute-service -n dev -o jsonpath='{.spec.replicas}' && echo " replicas in dev"
+kubectl get deployment compute-service -n staging -o jsonpath='{.spec.replicas}' && echo " replicas in staging"
+kubectl get deployment compute-service -n production -o jsonpath='{.spec.replicas}' && echo " replicas in production"
 ```
 
 Expected output:
@@ -801,20 +889,20 @@ Expected output:
 5 replicas in production
 ```
 
-**Step 3: Verify different resource limits**
+**Step 3: Verify different resource requests**
 
 ```bash
 # Check CPU requests in each environment
 echo "Dev CPU request:"
-kubectl get deployment dev-compute-service -n dev -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}'
+kubectl get deployment compute-service -n dev -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}'
 echo ""
 
 echo "Staging CPU request:"
-kubectl get deployment staging-compute-service -n staging -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}'
+kubectl get deployment compute-service -n staging -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}'
 echo ""
 
 echo "Production CPU request:"
-kubectl get deployment prod-compute-service -n production -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}'
+kubectl get deployment compute-service -n production -o jsonpath='{.spec.template.spec.containers[0].resources.requests.cpu}'
 echo ""
 ```
 
@@ -849,49 +937,64 @@ Production LOG_LEVEL:
 info
 ```
 
-**Step 5: Verify different Ingress hostnames**
+**Step 5: Verify different image tags**
 
 ```bash
-# Check Ingress hosts
-echo "Dev Ingress:"
-kubectl get ingress dev-compute-service-ingress -n dev -o jsonpath='{.spec.rules[0].host}'
+kubectl get deployment compute-service -n dev -o jsonpath='{.spec.template.spec.containers[0].image}' && echo
+kubectl get deployment compute-service -n staging -o jsonpath='{.spec.template.spec.containers[0].image}' && echo
+kubectl get deployment compute-service -n production -o jsonpath='{.spec.template.spec.containers[0].image}' && echo
+```
+
+Expected output:
+```
+compute-service:dev-latest
+compute-service:v1.2.3-rc1
+compute-service:v1.2.2
+```
+
+**Step 6: Verify different HTTPRoute hostnames**
+
+```bash
+# Check HTTPRoute hostnames
+echo "Dev HTTPRoute:"
+kubectl get httproute compute-service -n dev -o jsonpath='{.spec.hostnames[0]}'
 echo ""
 
-echo "Staging Ingress:"
-kubectl get ingress staging-compute-service-ingress -n staging -o jsonpath='{.spec.rules[0].host}'
+echo "Staging HTTPRoute:"
+kubectl get httproute compute-service -n staging -o jsonpath='{.spec.hostnames[0]}'
 echo ""
 
-echo "Production Ingress:"
-kubectl get ingress prod-compute-service-ingress -n production -o jsonpath='{.spec.rules[0].host}'
+echo "Production HTTPRoute:"
+kubectl get httproute compute-service -n production -o jsonpath='{.spec.hostnames[0]}'
 echo ""
 ```
 
 Expected output:
 ```
-Dev Ingress:
+Dev HTTPRoute:
 dev.localhost
-Staging Ingress:
+Staging HTTPRoute:
 staging.localhost
-Production Ingress:
+Production HTTPRoute:
 production.localhost
 ```
 
-**Step 6: Test HTTP access to all environments**
+**Step 7: Test HTTP access to all environments**
 
 ```bash
-# Test dev (should respond quickly with small work)
-curl "http://dev.localhost:8080/compute?work=100000"
+# Test dev (should respond with small work)
+curl "http://dev.localhost:8080/compute?work=100"
 
 # Test staging
-curl "http://staging.localhost:8080/compute?work=100000"
+curl "http://staging.localhost:8080/compute?work=100"
 
 # Test production
-curl "http://production.localhost:8080/compute?work=100000"
+curl "http://production.localhost:8080/compute?work=100"
 ```
 
-All three should return JSON with computation results.
+All three should return JSON with a `result`, a `duration` and `workUnits: 100`.
 
-**Step 7: Verify all pods are running**
+**Step 8: Verify all pods are running**
 
 ```bash
 # Check pod status across all environments
@@ -914,11 +1017,10 @@ You should see:
 | Memory Request | 64Mi | 128Mi | 256Mi |
 | LOG_LEVEL | debug | info | info |
 | FEATURE_FLAG_X | on | off | off |
-| Ingress Host | dev.localhost | staging.localhost | production.localhost |
+| HTTPRoute Host | dev.localhost | staging.localhost | production.localhost |
 | Image Tag | dev-latest | v1.2.3-rc1 | v1.2.2 |
 
-✅ **All features working correctly!** Same base configuration, different values per environment.
-
+All features working correctly: same base configuration, different values per environment.
 
 ---
 
@@ -947,7 +1049,9 @@ You should see:
 - Overly complex patches → hard to understand
 - Not testing generated manifests before applying
 - Forgetting to update base when fixing bugs
-- **Selector immutability** → delete existing deployments before switching to Kustomize
+- **Selector immutability** → if the selector changes, delete the existing Deployment before applying
+- **HPA vs `replicas:`** → don't set `replicas` in a manifest that an HPA manages
+- **Two routes for the same host and path** → Gateway API silently keeps one
 
 **Multi-Environment:**
 - Dev and prod drift too far apart → staging doesn't catch bugs
