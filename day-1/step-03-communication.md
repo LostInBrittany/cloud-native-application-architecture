@@ -96,7 +96,7 @@ spec:
 
 ### Port 8080 can only be used once
 
-> Background: [ClusterIP vs LoadBalancer, and host ports](./concepts.md#clusterip-vs-loadbalancer-and-host-ports)
+> Background: [ClusterIP, NodePort and LoadBalancer, and host ports](./concepts.md#clusterip-nodeport-and-loadbalancer-and-host-ports)
 
 Remember that in Step 2 `echo-service` is a `LoadBalancer` on port 8080, and that your cluster publishes **one** host port 8080. In k3s, each `LoadBalancer` Service claims its port on the node, so a second `LoadBalancer` on port 8080 would stay stuck in `<pending>`.
 

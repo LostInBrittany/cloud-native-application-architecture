@@ -39,7 +39,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** A Service of type `LoadBalancer` per application means one external address and, in a cloud, one bill per application. One entry point with L7 (HTTP) routing, TLS termination and a single address is cheaper and easier to secure. A Service routes raw TCP/UDP (L4); an Ingress understands paths and hostnames (L7).
 
-**How you'll see it today:** [Step 1, section 1.4](./step-01-ingress-basics.md#14-create-an-ingress) applies `k8s/day-3/ingress.yaml`, with `ingressClassName: traefik`. `curl localhost:8080/whoami` reaches the `whoami` Service through the controller. Day 1 background: [ClusterIP vs LoadBalancer, and host ports](../day-1/concepts.md#clusterip-vs-loadbalancer-and-host-ports), [Services and EndpointSlices](../day-1/concepts.md#services-and-endpointslices).
+**How you'll see it today:** [Step 1, section 1.4](./step-01-ingress-basics.md#14-create-an-ingress) applies `k8s/day-3/ingress.yaml`, with `ingressClassName: traefik`. `curl localhost:8080/whoami` reaches the `whoami` Service through the controller. Day 1 background: [ClusterIP, NodePort and LoadBalancer, and host ports](../day-1/concepts.md#clusterip-nodeport-and-loadbalancer-and-host-ports), [Services and EndpointSlices](../day-1/concepts.md#services-and-endpointslices).
 
 **Common pitfalls:**
 
