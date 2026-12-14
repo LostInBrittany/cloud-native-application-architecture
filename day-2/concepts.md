@@ -66,7 +66,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** This is a lesson about shared resources. The `default` `log-service` already owns host port 8080 on all three nodes, so the `dev` and `prod` Services (also on 8080) have no free port and their `svclb` Pods stay `Pending`. The application Pods are healthy; only the external entry point is blocked. In a real cloud every Service would get its own load balancer and IP, and there would be no clash.
 
-**How you'll see it today:** [Step 3](./step-03-namespaces.md#why-is-external-ip-pending) shows `EXTERNAL-IP <pending>`, lists the `svclb` Pods in `kube-system`, and has you read the scheduler's reason with `kubectl describe pod`: `didn't have free ports for the requested pod ports`. Background: [ClusterIP vs LoadBalancer, and host ports](../day-1/concepts.md#clusterip-vs-loadbalancer-and-host-ports).
+**How you'll see it today:** [Step 3](./step-03-namespaces.md#why-is-external-ip-pending) shows `EXTERNAL-IP <pending>`, lists the `svclb` Pods in `kube-system`, and has you read the scheduler's reason with `kubectl describe pod`: `didn't have free ports for the requested pod ports`. Background: [ClusterIP, NodePort and LoadBalancer, and host ports](../day-1/concepts.md#clusterip-nodeport-and-loadbalancer-and-host-ports).
 
 **Common pitfalls:**
 

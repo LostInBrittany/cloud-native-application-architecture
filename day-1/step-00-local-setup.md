@@ -53,6 +53,8 @@ If this command fails:
 
 ## 2. `kubectl` (Kubernetes CLI)
 
+> Background: [kubectl, kubeconfig and contexts](./concepts.md#kubectl-kubeconfig-and-contexts)
+
 `kubectl` is the command-line tool used to interact with Kubernetes clusters.
 
 ### Verify installation
@@ -252,6 +254,8 @@ Stop that program, or delete the old cluster (`k3d cluster list`, then `k3d clus
 ---
 
 ## 9. Verify the Cluster Is Working
+
+> Background: [Kubernetes architecture at a glance](./concepts.md#kubernetes-architecture-at-a-glance)
 
 Run:
 

@@ -73,6 +73,8 @@ The manifest uses `imagePullPolicy: IfNotPresent`: a node that already has an im
 
 ## Step 2.2 – Inspect and Apply the Kubernetes Manifest
 
+> Background: [Anatomy of a manifest: declarative vs imperative](./concepts.md#anatomy-of-a-manifest-declarative-vs-imperative)
+
 We provide a Kubernetes manifest for Day 1: `k8s/day-1/echo-service.yaml`. **Read it before applying it.** It contains two objects.
 
 The **Deployment** (desired state: which image, how many replicas, which configuration):
@@ -140,6 +142,8 @@ kubectl apply -f k8s/day-1/echo-service.yaml
 
 ## Step 2.3 – Verify That It’s Running
 
+> Background: [Pod status, events and kubectl describe](./concepts.md#pod-status-events-and-kubectl-describe)
+
 Check Pods:
 
 ```bash
@@ -182,7 +186,7 @@ kubectl get all -l app=echo-service
 
 ## Step 2.4 – Access the Service
 
-> Background: [ClusterIP vs LoadBalancer, and host ports](./concepts.md#clusterip-vs-loadbalancer-and-host-ports)
+> Background: [ClusterIP, NodePort and LoadBalancer, and host ports](./concepts.md#clusterip-nodeport-and-loadbalancer-and-host-ports)
 
 Inside Kubernetes, Pods and Services are reachable **inside the cluster network**.
 To reach one from your laptop, you need to expose it. Because `echo-service` is a `LoadBalancer` Service and the cluster was created with `-p "8080:8080@loadbalancer"`, it is already available on your machine.

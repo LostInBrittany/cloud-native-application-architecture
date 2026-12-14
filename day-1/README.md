@@ -18,17 +18,26 @@ We deliberately move slowly to ensure everyone starts from a solid and shared ba
 
 ### Concepts you'll meet today
 
-Each one is explained in [concepts.md](./concepts.md):
+Each one is explained in [concepts.md](./concepts.md).
+
+Morning:
+
+* [What cloud native means (and does not)](./concepts.md#what-cloud-native-means-and-does-not) and [the four architectural constraints](./concepts.md#the-four-architectural-constraints)
+* [Containerized legacy vs cloud native: the twelve-factor app](./concepts.md#containerized-legacy-vs-cloud-native-the-twelve-factor-app)
+* [DevOps, platform engineering and SRE](./concepts.md#devops-platform-engineering-and-sre) and [the CNCF landscape as layers](./concepts.md#the-cncf-landscape-as-layers)
+
+Afternoon:
 
 * [Containers and isolation](./concepts.md#containers-and-isolation)
 * [Image vs container](./concepts.md#image-vs-container), [containers are not (only) Docker](./concepts.md#containers-are-not-only-docker), [layers and build caching](./concepts.md#layers-and-build-caching), [tags vs digests](./concepts.md#tags-vs-digests)
 * [Immutability](./concepts.md#immutability) and [configuration outside the image](./concepts.md#configuration-outside-the-image)
 * [Ephemeral filesystem and logs on stdout](./concepts.md#ephemeral-filesystem-and-logs-on-stdout)
-* [k3s, k3d and real clusters](./concepts.md#k3s-k3d-and-real-clusters) and [getting local images into the cluster](./concepts.md#getting-local-images-into-the-cluster)
-* [Desired state and the reconciliation loop](./concepts.md#desired-state-and-the-reconciliation-loop)
-* [Pods](./concepts.md#pods), [Deployments and ReplicaSets](./concepts.md#deployments-and-replicasets), [labels and selectors](./concepts.md#labels-and-selectors)
+* [k3s, k3d and real clusters](./concepts.md#k3s-k3d-and-real-clusters), [kubectl, kubeconfig and contexts](./concepts.md#kubectl-kubeconfig-and-contexts), [Kubernetes architecture at a glance](./concepts.md#kubernetes-architecture-at-a-glance)
+* [Getting local images into the cluster](./concepts.md#getting-local-images-into-the-cluster)
+* [Desired state and the reconciliation loop](./concepts.md#desired-state-and-the-reconciliation-loop) and [anatomy of a manifest: declarative vs imperative](./concepts.md#anatomy-of-a-manifest-declarative-vs-imperative)
+* [Pods](./concepts.md#pods), [Pod status, events and kubectl describe](./concepts.md#pod-status-events-and-kubectl-describe), [Deployments and ReplicaSets](./concepts.md#deployments-and-replicasets), [labels and selectors](./concepts.md#labels-and-selectors)
 * [Services and EndpointSlices](./concepts.md#services-and-endpointslices), [cluster DNS and service discovery](./concepts.md#cluster-dns-and-service-discovery)
-* [ClusterIP vs LoadBalancer, and host ports](./concepts.md#clusterip-vs-loadbalancer-and-host-ports)
+* [ClusterIP, NodePort and LoadBalancer, and host ports](./concepts.md#clusterip-nodeport-and-loadbalancer-and-host-ports)
 * [Horizontal scaling and statelessness](./concepts.md#horizontal-scaling-and-statelessness) and [connection-level load balancing](./concepts.md#connection-level-load-balancing)
 
 ---
@@ -70,6 +79,8 @@ Before touching Kubernetes or YAML, it is essential to understand *why* these sy
 
 ### What Cloud Native *Is* (and Is Not)
 
+> Background: [What cloud native means (and does not)](./concepts.md#what-cloud-native-means-and-does-not)
+
 Topics discussed:
 
 * Cloud native is **not**:
@@ -89,6 +100,8 @@ We revisit the CNCF definition with a **2026 perspective**, focusing on intent r
 
 ### Core Architectural Constraints
 
+> Background: [The four architectural constraints](./concepts.md#the-four-architectural-constraints)
+
 We will come back to these constraints throughout the module:
 
 * **Statelessness**
@@ -105,6 +118,8 @@ Key idea:
 
 ### Cloud Native vs “Containerized Legacy”
 
+> Background: [Containerized legacy vs cloud native: the twelve-factor app](./concepts.md#containerized-legacy-vs-cloud-native-the-twelve-factor-app)
+
 We compare:
 
 * monolithic or stateful applications packaged in containers
@@ -115,6 +130,8 @@ The difference is architectural, not technological.
 ---
 
 ### DevOps, Platform Teams, and SRE (Updated View)
+
+> Background: [DevOps, platform engineering and SRE](./concepts.md#devops-platform-engineering-and-sre)
 
 We clarify roles that are often confused:
 
@@ -127,6 +144,8 @@ And how cloud native architecture reshapes responsibilities between them.
 ---
 
 ### CNCF Ecosystem – An Updated View
+
+> Background: [The CNCF landscape as layers](./concepts.md#the-cncf-landscape-as-layers)
 
 Rather than listing tools, we focus on **layers**:
 
