@@ -8,6 +8,17 @@ Small issues here will become major blockers later.
 
 ---
 
+## 0. Get the Course Repository
+
+Every command in this course runs **from the root of the course repository**. Clone it once and stay in it:
+
+```bash
+git clone https://github.com/LostInBrittany/cloud-native-application-architecture.git
+cd cloud-native-application-architecture
+```
+
+---
+
 ## 1. Container Runtime
 
 You need a **working container runtime**.
@@ -54,6 +65,8 @@ Expected result:
 
 * a client version is displayed
 * no error message
+
+The cluster runs Kubernetes v1.37 (k3s v1.37.3), and `kubectl` must be **within one minor version** of it: **1.36, 1.37 or 1.38**. An older client may behave oddly (some commands and flags used in this course do not exist in it); a much newer one may too.
 
 If `kubectl` is missing, install it using the **official Kubernetes documentation**:
 
@@ -109,7 +122,68 @@ Expected result: `k3d version v5.9.0` (or a close v5 release).
 
 ---
 
-## 4. Machine Requirements
+## 4. `helm` (Package Manager for Kubernetes)
+
+Helm installs ready-made applications ("charts") into a cluster. It is used in the optional Day 2 step and in the Day 3 observability stack. You need **Helm 4 or later**.
+
+### Install
+
+**macOS** (Homebrew):
+
+```bash
+brew install helm
+```
+
+**Linux** (official install script):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-4 | bash
+```
+
+**Windows**: in WSL2 use the Linux command above; from PowerShell either of these works:
+
+```powershell
+choco install kubernetes-helm
+winget install Helm.Helm
+```
+
+### Verify installation
+
+```bash
+helm version
+```
+
+Expected result: a version starting with `v4.`.
+
+---
+
+## 5. `oha` (HTTP Load Generator)
+
+`oha` sends many HTTP requests and measures latency. You will need it on Day 4 (autoscaling), and a quick install now avoids a detour later.
+
+**macOS** (Homebrew):
+
+```bash
+brew install oha
+```
+
+**Linux / WSL2**: download a release binary from [https://github.com/hatoo/oha/releases](https://github.com/hatoo/oha/releases), or, if you have Rust installed:
+
+```bash
+cargo install oha
+```
+
+**Windows** (PowerShell):
+
+```powershell
+winget install hatoo.oha
+```
+
+Verify with `oha --version`.
+
+---
+
+## 6. Machine Requirements
 
 The whole course runs on a local cluster, so your laptop matters:
 
@@ -121,25 +195,32 @@ Day 1 is light. Later days run more pods (and, on Day 3, an observability stack)
 
 Measured peak memory used by the k3d containers (`docker stats --no-stream`, Apple Silicon, k3s v1.37.3):
 
-* Day 1, with echo-service (3 replicas), service-a and service-b (3 replicas): **about 1.4 GB** (server about 1.36 GB, load balancer about 45 MB).
-* Day 3, with the full observability stack (Loki, Fluent Bit, Grafana, Prometheus, Tempo) and the instrumented services running: **about 4 GB** (server about 1.5 GB, each agent 1.1 to 1.3 GB).
-* The other days are measured in the final dry run.
+| Day | Peak memory |
+|-----|-------------|
+| Day 1 | about 1.4 GB |
+| Day 2 | about 1.8 GB |
+| Day 3 | about 4.5 GB (server about 2 GB, each agent about 1.2 to 1.4 GB), with the full observability stack running |
+| Day 4 | about 2.6 GB (the challenge cluster is smaller) |
 
 ---
 
-## 5. Pre-pull the Images (Do This at Home)
+## 7. Pre-pull and Build the Images (Do This at Home)
 
 Classroom networks are slow, and Docker Hub rate-limits anonymous pulls. **Before the first session**, from the root of the repository, run:
 
 ```bash
 ./scripts/prepull.sh
+./scripts/build-all.sh
 ```
 
-It downloads every third-party image used during the course (base images, k3s, curl, nginx, and so on) into your local Docker. If it is already done, class starts faster for everyone.
+* `prepull.sh` downloads the third-party images used during the course (base images, k3s, curl, nginx, the Day 3 observability images, and so on) into your local Docker. Later, `scripts/import-day.sh` copies the ones each day needs into that day's cluster, so the cluster does not have to download them. (k3s's own system images, such as Traefik and CoreDNS, are downloaded when a cluster is created: they cannot be pre-loaded this way.)
+* `build-all.sh` builds every service image of the course once (a few minutes). The steps then import the images they need into the cluster; Day 3 and Day 4 rely on this build.
+
+If both are already done, class starts faster for everyone.
 
 ---
 
-## 6. Creating the Local Kubernetes Cluster
+## 8. Creating the Local Kubernetes Cluster
 
 Each student will run **their own local Kubernetes cluster**.
 
@@ -170,7 +251,7 @@ Stop that program, or delete the old cluster (`k3d cluster list`, then `k3d clus
 
 ---
 
-## 7. Verify the Cluster Is Working
+## 9. Verify the Cluster Is Working
 
 Run:
 
@@ -198,7 +279,7 @@ If the node is **not Ready**:
 
 ---
 
-## 8. Common Problems (Read This)
+## 10. Common Problems (Read This)
 
 Some issues are **very common**:
 
@@ -215,14 +296,16 @@ If something behaves strangely:
 
 ---
 
-## 9. Final Checkpoint (Mandatory)
+## 11. Final Checkpoint (Mandatory)
 
-Before continuing, you must be able to run **all three commands successfully**:
+Before continuing, you must be able to run **all these commands successfully**:
 
 ```bash
 docker version
 kubectl get nodes
 k3d version
+helm version
+oha --version
 ```
 
 If any of these fail:

@@ -138,7 +138,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** The API you learn (Pods, Deployments, Services) is the same everywhere, so skills transfer. What differs is the environment around it: k3d's nodes are containers, images come from your local Docker, and the built-in load balancer maps to a port on your laptop. Knowing which behaviours are Kubernetes and which are the local setup avoids surprises later.
 
-**How you'll see it today:** [Step 0](./step-00-local-setup.md#6-creating-the-local-kubernetes-cluster) creates the cluster with a pinned k3s image and `-p "8080:8080@loadbalancer"`; `kubectl get nodes` shows a node named `k3d-day1-server-0`.
+**How you'll see it today:** [Step 0](./step-00-local-setup.md#8-creating-the-local-kubernetes-cluster) creates the cluster with a pinned k3s image and `-p "8080:8080@loadbalancer"`; `kubectl get nodes` shows a node named `k3d-day1-server-0`.
 
 **Common pitfalls:**
 

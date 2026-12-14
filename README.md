@@ -95,15 +95,16 @@ Time is explicitly allocated at the beginning of the module to:
 | Docker (Desktop or Engine) | recent, with at least 6 GB of memory for the Docker VM |
 | `k3d` | v5.9.0 |
 | Kubernetes (k3s image) | `rancher/k3s:v1.37.3-k3s1`, pinned in every `k3d cluster create` command |
-| `kubectl` | a version close to v1.37 |
+| `kubectl` | within one minor of the v1.37 server: 1.36, 1.37 or 1.38 |
 | Node.js | 26 (the services build on `node:26-alpine`; you do not need Node on your laptop) |
 | Helm | 4 or later (Day 2 optional step, Day 3 observability stack) |
+| `oha` | recent (HTTP load generator, Day 4 autoscaling) |
 
 You use **one fresh k3d cluster per day** (`day1` to `day4`, plus `brokenprod` for the Day 4 challenge): each day starts by deleting the previous cluster. Third-party images and Helm charts are pinned to exact versions.
 
 ### Getting started
 
-1. Follow [Day 1, Step 0](./day-1/step-00-local-setup.md) to install and check the tools. Before class, run `scripts/prepull.sh` at home to download the third-party images (it avoids classroom network and Docker Hub rate-limit problems).
+1. Clone the repository (`git clone https://github.com/LostInBrittany/cloud-native-application-architecture.git`, then `cd cloud-native-application-architecture`) and follow [Day 1, Step 0](./day-1/step-00-local-setup.md) to install and check the tools. Before class, run `scripts/prepull.sh` and `scripts/build-all.sh` at home: the first downloads the course's third-party images (it avoids classroom network and Docker Hub rate-limit problems; k3s's own system images are still downloaded when each cluster is created), the second builds every service image.
 2. **Run everything from the repository root.** All `scripts/*.sh` and all commands in the steps (`kubectl apply -f k8s/...`, `scripts/import-day.sh ...`) assume the repo root as the working directory, unless a step tells you to `cd` somewhere (and then tells you to come back).
 3. Each day has a **`concepts.md`** companion: the theory behind the day's steps, one short entry per concept (what it is, why it matters, where you will see it, common pitfalls). Read it first if an idea is new to you; each step links to the entries it relies on.
 
@@ -137,7 +138,7 @@ All scripts are run **from the repository root**:
 
 * `scripts/prepull.sh` – pulls every third-party image listed in `scripts/images.txt` (run it before class)
 * `scripts/build-all.sh` – builds every service image with the tags used in the docs and manifests (`scripts/build-all.sh 4-challenge` builds only the Day 4 challenge images)
-* `scripts/import-day.sh <day> <cluster>` – imports one day's images into the k3d cluster, for example `scripts/import-day.sh 2 day2`
+* `scripts/import-day.sh <day> <cluster>` – imports one day's images into the k3d cluster, for example `scripts/import-day.sh 2 day2`: the images you built, plus that day's third-party images that you pre-pulled (digest-pinned images are skipped)
 
 ### Conventions used in the steps
 

@@ -21,7 +21,7 @@ This step covers the production-readiness patterns that keep your services runni
 
 ### 1.1 The Problem: Fixed Replicas
 
-In Step 1 we deployed `echo-service` and `log-service` with `replicas: 1`. A fixed number of replicas means:
+In Step 1 we deployed `echo-service` and `log-service` (in the `production` namespace) with `replicas: 1`. A fixed number of replicas means:
 
 - Traffic spikes 10x during a sale: the pods saturate and requests queue up
 - One pod crashes: there is no spare capacity while it restarts
@@ -389,7 +389,7 @@ You'll see events like:
 Events:
   Type    Reason             Age   From                       Message
   ----    ------             ----  ----                       -------
-  Normal  SuccessfulRescale  4m    horizontal-pod-autoscaler  New size: 6; reason: cpu resource utilization (percentage of request) above target
+  Normal  SuccessfulRescale  4m    horizontal-pod-autoscaler  New size: 6; reason: cpu resource above target
   Normal  SuccessfulRescale  2m    horizontal-pod-autoscaler  New size: 3; reason: All metrics below target
   Normal  SuccessfulRescale  2m    horizontal-pod-autoscaler  New size: 2; reason: All metrics below target
 ```

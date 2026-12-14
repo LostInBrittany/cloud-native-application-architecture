@@ -29,6 +29,8 @@ Each one is explained in [concepts.md](./concepts.md):
 * [Traces and spans](./concepts.md#traces-and-spans), [context propagation and traceparent](./concepts.md#context-propagation-and-traceparent), [OpenTelemetry: API, SDK and zero-code instrumentation](./concepts.md#opentelemetry-api-sdk-and-zero-code-instrumentation), [OTEL environment variables, OTLP, Tempo and the collector](./concepts.md#otel-environment-variables-otlp-tempo-and-the-collector), [correlating logs and traces](./concepts.md#correlating-logs-and-traces)
 * [A debugging methodology](./concepts.md#a-debugging-methodology)
 
+**New cluster today:** Step 1 ([§1.2](./step-01-ingress-basics.md#12-cluster-setup)) deletes the Day 2 cluster and creates a fresh `day3` cluster, so start there.
+
 ## Context
 
 In Day 1 and 2, we focused on *deployment* and *platform primitives*.

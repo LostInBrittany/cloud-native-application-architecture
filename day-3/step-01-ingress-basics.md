@@ -42,7 +42,7 @@ k3d cluster create day3 --image rancher/k3s:v1.37.3-k3s1 --agents 2 -p "8080:80@
 > **If the create fails** with a port error, something else is using port 8080 (another process, or a cluster from a previous day).
 > Check with `lsof -i :8080` (macOS/Linux) or `netstat -ano | findstr :8080` (Windows), stop it, and retry.
 
-Import the Day 3 images (you built them with `scripts/build-all.sh`):
+All the images of the course are built with `scripts/build-all.sh` (if you have not run it yet, run it now, it takes a few minutes). Import the Day 3 images into the cluster:
 
 ```bash
 scripts/import-day.sh 3 day3

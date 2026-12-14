@@ -69,6 +69,8 @@ We will use Helm to deploy Loki, Fluent Bit, and Grafana. Every value we change 
 
 ### Task 3.1: Add Repos & Namespace
 
+(Helm was installed in Day 1, [Step 0](../day-1/step-00-local-setup.md#4-helm-package-manager-for-kubernetes).)
+
 1.  Add repositories:
     ```bash
     helm repo add grafana-community https://grafana-community.github.io/helm-charts

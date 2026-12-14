@@ -103,7 +103,7 @@ If that shows nothing, rebuild it: `docker build -t echo-service:dev services/da
 k3d image import echo-service:dev -c day2
 ```
 
-> **Catch-up shortcut.** If you fall behind (or need to rebuild everything after a cluster reset), two scripts do it for you: `scripts/build-all.sh` builds every image of the course with the tags used in the docs, and `scripts/import-day.sh 2 day2` imports all the Day 2 images into the `day2` cluster in one go.
+> **Catch-up shortcut.** If you fall behind (or need to rebuild everything after a cluster reset), two scripts do it for you: `scripts/build-all.sh` builds every image of the course with the tags used in the docs, and `scripts/import-day.sh 2 day2` imports all the Day 2 images into the `day2` cluster in one go. (Day 2 otherwise builds its own images step by step, in steps 1, 5, 6 and 7, each with its own `docker build` and `k3d image import`; Day 3 relies on `scripts/build-all.sh`, which you ran at home in Day 1 Step 0.)
 
 ---
 

@@ -36,7 +36,7 @@ In Days 1-3, you learned:
 
 * **Day 1**: Cloud native foundations, containers, Kubernetes basics
 * **Day 2**: Kubernetes as a platform, configuration, health probes, scheduling
-* **Day 3**: Resilience patterns, observability (LGTM stack), debugging
+* **Day 3**: Resilience patterns, observability (Loki, Prometheus, Tempo and Grafana), debugging
 
 Today we bridge the gap between **"it works on my machine"** and **"it runs reliably in production"**.
 

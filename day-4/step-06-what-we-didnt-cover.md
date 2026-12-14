@@ -457,7 +457,7 @@ The topics on this page are **not required** to be productive with Kubernetes. T
 | Supply chain and policy | Medium | Before prod | High |
 | GitOps | Medium | After CI/CD | High |
 | Advanced Gateway API | Low | When routing needs grow | Medium |
-| Advanced observability and eBPF | High | After the LGTM stack | Medium |
+| Advanced observability and eBPF | High | After Loki, Prometheus, Tempo and Grafana | Medium |
 | StatefulSets and operators | High | When needed | Medium |
 | Cost optimisation | Medium | Production | Medium |
 | Platform engineering | Medium | When you build for other teams | Medium |

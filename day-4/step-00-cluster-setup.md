@@ -221,7 +221,8 @@ whoami-xxxxxxxxxx-xxxxx   1/1     Running   0          10s
 We'll create one HTTPRoute with the routes for all the services we'll use at the beginning of Day 4.
 
 **Why define all routes now?**
-- We'll deploy `echo-service` and `log-service` during the security hardening exercises
+- We'll deploy `echo-service` in `default` during the security hardening exercises (`log-service` comes later, in the `production` namespace, where a second route in Step 1 exposes it at `production.localhost`)
+- The `/log` rule below therefore stays a placeholder on `localhost:8080`: it keeps answering 500 for the whole day, which is expected
 - Defining the routes upfront means we won't have to keep editing the route
 - A route whose Service does not exist yet simply fails with an error (HTTP 500) until we deploy it
 
@@ -310,10 +311,10 @@ curl -i localhost:8080/echo
 # Expected: 500 Internal Server Error (the Service echo-service does not exist yet)
 
 curl -i localhost:8080/log
-# Expected: 500 Internal Server Error (the Service log-service does not exist yet)
+# Expected: 500 Internal Server Error (there is no log-service in `default`; it is deployed later in `production`, so this stays a 500)
 ```
 
-This is normal! We'll deploy these services during the security hardening exercises in Step 1. You can see the reason in the route status:
+This is normal! We'll deploy `echo-service` during the security hardening exercises in Step 1 (the `/echo` route then starts answering; `/log` stays a 500 on `localhost:8080`, see above). You can see the reason in the route status:
 
 ```bash
 kubectl describe httproute day4-routes | grep -B4 ResolvedRefs
