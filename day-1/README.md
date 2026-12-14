@@ -21,7 +21,7 @@ We deliberately move slowly to ensure everyone starts from a solid and shared ba
 Each one is explained in [concepts.md](./concepts.md):
 
 * [Containers and isolation](./concepts.md#containers-and-isolation)
-* [Image vs container](./concepts.md#image-vs-container), [layers and build caching](./concepts.md#layers-and-build-caching), [tags vs digests](./concepts.md#tags-vs-digests)
+* [Image vs container](./concepts.md#image-vs-container), [containers are not (only) Docker](./concepts.md#containers-are-not-only-docker), [layers and build caching](./concepts.md#layers-and-build-caching), [tags vs digests](./concepts.md#tags-vs-digests)
 * [Immutability](./concepts.md#immutability) and [configuration outside the image](./concepts.md#configuration-outside-the-image)
 * [Ephemeral filesystem and logs on stdout](./concepts.md#ephemeral-filesystem-and-logs-on-stdout)
 * [k3s, k3d and real clusters](./concepts.md#k3s-k3d-and-real-clusters) and [getting local images into the cluster](./concepts.md#getting-local-images-into-the-cluster)
