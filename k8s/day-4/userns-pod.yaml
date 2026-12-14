@@ -6,5 +6,5 @@ spec:
   hostUsers: false  # Use a user namespace: container root is an unprivileged user on the node
   containers:
     - name: app
-      image: busybox:1.37
+      image: busybox:1.38
       command: ["sh", "-c", "cat /proc/self/uid_map; sleep 3600"]

@@ -12,11 +12,11 @@ rancher/k3s:v1.37.3-k3s1
 ghcr.io/k3d-io/k3d-proxy:5.9.0
 ghcr.io/k3d-io/k3d-tools:5.9.0
 # @days 4-challenge
-nginx:1.29-alpine
+nginx:1.30-alpine
 # @days 2 4
-busybox:1.37
+busybox:1.38
 # @days 3 4
-traefik/whoami:v1.11.0
+traefik/whoami:v1.12.0
 # @days 1 3 4-challenge
 curlimages/curl:8.24.0
 # @days 4

@@ -13,7 +13,7 @@ That's what using raw Kubernetes manifests feels like for complex applications.
 
 *   **Chart**: The package (like a `.deb` or `.rpm`). Contains all the YAML templates.
 *   **Release**: An installed instance of a chart.
-*   **Repository**: Where charts are stored.
+*   **Repository**: Where charts are stored: a classic Helm repository (`helm repo add`), or an OCI registry (`oci://...`), like the one used below.
 
 ---
 
@@ -49,20 +49,20 @@ Let's use the **Bitnami** chart. But first, a case study.
 
 Because the public image now only has a `latest` tag, we pin it by **digest** (an immutable content hash) instead.
 
-1.  Add the repository:
+Bitnami no longer serves its charts from a classic Helm repository (`helm repo add https://charts.bitnami.com/bitnami` is legacy). Since 2024 they are published in an **OCI registry**, the same kind of registry that stores container images, so there is no `helm repo add` step: you refer to the chart by its full `oci://` address.
+
+1.  Look at the chart before installing it:
     ```bash
-    helm repo add bitnami https://charts.bitnami.com/bitnami
-    helm repo update
+    helm show chart oci://registry-1.docker.io/bitnamicharts/redis --version 28.3.20
     ```
 
-2.  Search for Redis, and see all the chart versions that exist:
-    ```bash
-    helm search repo bitnami/redis --versions | head
-    ```
+    You should see `name: redis`, `version: 28.3.20` (the chart version) and `appVersion` (the Redis version it ships).
+
+2.  Which chart versions exist? `helm search repo` only works with classic repositories, not with OCI registries. For an OCI chart, the versions are the **tags** of the chart in the registry: see [hub.docker.com/r/bitnamicharts/redis/tags](https://hub.docker.com/r/bitnamicharts/redis/tags).
 
 3.  Install it (create a Release named `my-db`), with a **pinned chart version**:
     ```bash
-    helm install my-db bitnami/redis --version 28.3.20 \
+    helm install my-db oci://registry-1.docker.io/bitnamicharts/redis --version 28.3.20 \
       --set architecture=standalone \
       --set master.persistence.enabled=false \
       --set image.digest=sha256:94663aefa4f26531c1f63dfe3d0ea175c45a6b70cd3d30323324a86d928532b0
@@ -169,14 +169,14 @@ Helm allows customization via **values**.
 
 1.  See default values:
     ```bash
-    helm show values bitnami/redis --version 28.3.20 > default-values.yaml
+    helm show values oci://registry-1.docker.io/bitnamicharts/redis --version 28.3.20 > default-values.yaml
     ```
     (Open this file. It's huge. These are all the knobs you can turn. Delete it when you are done: `rm default-values.yaml`.)
 
 2.  **Upgrade** the release with a mutable value: give Redis a CPU request and a memory limit (just like Step 5):
 
     ```bash
-    helm upgrade my-db bitnami/redis --version 28.3.20 --reuse-values \
+    helm upgrade my-db oci://registry-1.docker.io/bitnamicharts/redis --version 28.3.20 --reuse-values \
       --set master.resources.limits.memory=256Mi \
       --set master.resources.requests.cpu=100m
     ```
@@ -211,7 +211,7 @@ Is Helm magic? No. It's a text rendering engine.
 Run this to see exactly what Helm submits to the cluster:
 
 ```bash
-helm template my-db bitnami/redis --version 28.3.20 --set architecture=standalone --set master.persistence.enabled=false
+helm template my-db oci://registry-1.docker.io/bitnamicharts/redis --version 28.3.20 --set architecture=standalone --set master.persistence.enabled=false
 ```
 
 You will see pure YAML. **This is what you learned all morning.**

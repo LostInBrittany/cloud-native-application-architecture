@@ -38,7 +38,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** Sooner or later one container will be compromised, through a vulnerable dependency or a leaked secret. Security work is then about "what can they do from here?", not only about keeping them out. In this course the layers are: the container's own restrictions (securityContext, seccomp), what the namespace accepts (Pod Security Standards, admission policies), who may talk to whom (NetworkPolicy), and what the pod may ask the API (RBAC).
 
-**How you'll see it today:** [Step 1](./step-01-security-hardening.md#1-the-attack-surface-of-a-default-pod) starts by showing what a default pod can do (root, writable filesystem, a token for the API) with `kubectl run test-pod --image=busybox:1.37 --rm -it --restart=Never -- sh`. The [step 1 summary](./step-01-security-hardening.md#7-summary--production-security-checklist) is the stacked checklist.
+**How you'll see it today:** [Step 1](./step-01-security-hardening.md#1-the-attack-surface-of-a-default-pod) starts by showing what a default pod can do (root, writable filesystem, a token for the API) with `kubectl run test-pod --image=busybox:1.38 --rm -it --restart=Never -- sh`. The [step 1 summary](./step-01-security-hardening.md#7-summary--production-security-checklist) is the stacked checklist.
 
 **Common pitfalls:**
 

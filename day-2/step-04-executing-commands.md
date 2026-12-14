@@ -77,8 +77,8 @@ You should see `server.js`, `package.json`, `package-lock.json` and the `node_mo
 total 48
 drwxr-xr-x   70 root     root          4096 Dec 13 20:26 node_modules
 -rw-r--r--    1 root     root         34877 Dec 13 20:24 package-lock.json
--rw-r--r--    1 root     root           273 Dec 17  2025 package.json
--rw-r--r--    1 root     root          1188 Dec 17  2025 server.js
+-rw-r--r--    1 root     root           273 Dec 13 20:24 package.json
+-rw-r--r--    1 root     root          1188 Dec 13 20:24 server.js
 ```
 
 (The dates and sizes will differ on your machine; the four names are what matters.)
@@ -114,10 +114,10 @@ exit
 Our image is based on Alpine, so it has `sh` and `wget`. Hardened images (distroless, scratch) have **no shell at all**, and `kubectl exec` cannot help. For that case, Kubernetes can attach a temporary **ephemeral container** with your own tools to a running Pod:
 
 ```bash
-kubectl debug -it <pod-name> --image=busybox:1.37 --target=log-service --profile=general
+kubectl debug -it <pod-name> --image=busybox:1.38 --target=log-service --profile=general
 ```
 
-* `--image=busybox:1.37`: the toolbox image (pinned, like every image in this course).
+* `--image=busybox:1.38`: the toolbox image (pinned, like every image in this course).
 * `--profile=general`: the debugging profile to use. Without it, kubectl 1.3x prints a deprecation warning about the `legacy` profile (the default for now).
 * `--target=log-service`: share the process namespace of the `log-service` container, so you can see its processes. The Pod also shares one network namespace, so `wget -qO- localhost:8080` reaches the app.
 

@@ -31,7 +31,7 @@ Developer pushes to Git → Argo CD / Flux detects the change → cluster is rec
 
 **Resources:**
 - [Argo CD Getting Started](https://argo-cd.readthedocs.io/en/stable/getting_started/)
-- [Flux Documentation](https://fluxcd.io/docs/)
+- [Flux Documentation](https://fluxcd.io/flux/)
 
 ---
 
@@ -65,7 +65,7 @@ The classic model injects a proxy sidecar into every pod. That costs memory and 
 
 **Resources:**
 - [Istio Ambient Mode](https://istio.io/latest/docs/ambient/)
-- [Linkerd Getting Started](https://linkerd.io/getting-started/)
+- [Linkerd Getting Started](https://linkerd.io/docs/getting-started/)
 
 ---
 
