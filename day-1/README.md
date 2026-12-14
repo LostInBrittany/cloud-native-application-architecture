@@ -65,6 +65,8 @@ Today, we focus on:
 
 ## Morning – What “Cloud Native Architecture” Really Means
 
+> Slides: the seven morning decks, as PDF, with a summary of each, are in [slides/](./slides/README.md).
+
 ### Objectives
 
 The goals of the morning session are to:
