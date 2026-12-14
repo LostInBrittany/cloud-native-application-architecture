@@ -8,22 +8,23 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 1. [Containers and isolation](#containers-and-isolation)
 2. [Image vs container](#image-vs-container)
-3. [Layers and build caching](#layers-and-build-caching)
-4. [Tags vs digests](#tags-vs-digests)
-5. [Immutability](#immutability)
-6. [Configuration outside the image](#configuration-outside-the-image)
-7. [Ephemeral filesystem and logs on stdout](#ephemeral-filesystem-and-logs-on-stdout)
-8. [k3s, k3d and real clusters](#k3s-k3d-and-real-clusters)
-9. [Getting local images into the cluster](#getting-local-images-into-the-cluster)
-10. [Desired state and the reconciliation loop](#desired-state-and-the-reconciliation-loop)
-11. [Pods](#pods)
-12. [Deployments and ReplicaSets](#deployments-and-replicasets)
-13. [Labels and selectors](#labels-and-selectors)
-14. [Services and EndpointSlices](#services-and-endpointslices)
-15. [Cluster DNS and service discovery](#cluster-dns-and-service-discovery)
-16. [ClusterIP vs LoadBalancer, and host ports](#clusterip-vs-loadbalancer-and-host-ports)
-17. [Horizontal scaling and statelessness](#horizontal-scaling-and-statelessness)
-18. [Connection-level load balancing](#connection-level-load-balancing)
+3. [Containers are not (only) Docker](#containers-are-not-only-docker)
+4. [Layers and build caching](#layers-and-build-caching)
+5. [Tags vs digests](#tags-vs-digests)
+6. [Immutability](#immutability)
+7. [Configuration outside the image](#configuration-outside-the-image)
+8. [Ephemeral filesystem and logs on stdout](#ephemeral-filesystem-and-logs-on-stdout)
+9. [k3s, k3d and real clusters](#k3s-k3d-and-real-clusters)
+10. [Getting local images into the cluster](#getting-local-images-into-the-cluster)
+11. [Desired state and the reconciliation loop](#desired-state-and-the-reconciliation-loop)
+12. [Pods](#pods)
+13. [Deployments and ReplicaSets](#deployments-and-replicasets)
+14. [Labels and selectors](#labels-and-selectors)
+15. [Services and EndpointSlices](#services-and-endpointslices)
+16. [Cluster DNS and service discovery](#cluster-dns-and-service-discovery)
+17. [ClusterIP vs LoadBalancer, and host ports](#clusterip-vs-loadbalancer-and-host-ports)
+18. [Horizontal scaling and statelessness](#horizontal-scaling-and-statelessness)
+19. [Connection-level load balancing](#connection-level-load-balancing)
 
 ---
 
@@ -56,6 +57,36 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 * Forgetting `--rm` leaves stopped containers behind (`docker ps -a`).
 
 **Go further:** [Images – kubernetes.io](https://kubernetes.io/docs/concepts/containers/images/)
+
+## Containers are not (only) Docker
+
+**What it is:** Docker made containers popular, but the formats are now open standards. The **Open Container Initiative (OCI)**, founded in 2015 under the Linux Foundation, publishes three specifications: the **image spec** (what an image is: layers plus a config and a manifest), the **runtime spec** (how to run a container from an unpacked image) and the **distribution spec** (how registries store and serve images). Any tool that follows them can build, store or run the same images. The work is split into layers of tools:
+
+| Layer | What it does | Examples |
+|-------|--------------|----------|
+| Low-level runtime | Creates the isolated process (namespaces, cgroups) from the OCI runtime spec | `runc`, `crun`, `youki`, gVisor (`runsc`), Kata Containers |
+| High-level runtime | Pulls and stores images, manages container lifecycles, calls the low-level runtime | `containerd`, CRI-O |
+| Engine / CLI | The developer-facing tool | Docker, Podman, `nerdctl` |
+| Image builder | Turns a build recipe into an OCI image | BuildKit (behind `docker build`), Buildah (behind `podman build`), Cloud Native Buildpacks |
+
+A `Dockerfile` is therefore just a build recipe format, not something tied to Docker. BuildKit, Buildah and other builders all read it; Podman and Buildah also accept the neutral name `Containerfile` for the same syntax. The image they produce is an OCI image that runs anywhere.
+
+**Why it matters:** Kubernetes does not use Docker. Since Kubernetes 1.24 (2022) the kubelet talks only to runtimes that implement its **Container Runtime Interface (CRI)**, in practice `containerd` or CRI-O. This does not break anything for you, because the images `docker build` produces are standard OCI images. It also explains a few things you will meet: the cluster has its own image store, separate from your laptop's Docker, and the commands on a node are not `docker` commands. Knowing the layers also lets you choose: rootless Podman on a workstation, a daemonless builder in CI, a sandboxed runtime such as gVisor for untrusted workloads.
+
+**How you'll see it today:** You build with Docker, but the k3s nodes run `containerd`. That is why [Step 2.1](./step-02-deploy-to-k8s.md#step-21--ensure-the-image-is-available-to-the-cluster) needs `k3d image import`: it copies the image from Docker's store into each node's `containerd` store. To look inside a node with the CRI tool instead of Docker, run (optional):
+
+```bash
+docker exec k3d-day1-server-0 crictl images | grep echo-service
+docker exec k3d-day1-server-0 crictl ps
+```
+
+**Common pitfalls:**
+
+* "Kubernetes dropped Docker support, so my Docker images no longer work." Wrong: only the Docker *engine* stopped being a Kubernetes runtime; the images are OCI images and run unchanged.
+* Assuming `docker images` on your laptop shows what the cluster has. It shows Docker's store, not the nodes' `containerd` store.
+* Podman is largely command-compatible with Docker (`alias docker=podman` works for most of this course), but tools that expect the Docker socket, such as k3d, need extra setup with Podman.
+
+**Go further:** [Open Container Initiative](https://opencontainers.org/) · [Container runtimes – kubernetes.io](https://kubernetes.io/docs/setup/production-environment/container-runtimes/) · [Dockershim removal FAQ – kubernetes.io](https://kubernetes.io/blog/2022/02/17/dockershim-faq/) · [Podman](https://podman.io/)
 
 ## Layers and build caching
 
