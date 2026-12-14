@@ -331,7 +331,7 @@ Which service answers? Which one does not?
 
 ```bash
 # For each pod, check environment variables
-kubectl exec -n cloudmart <pod-name> -- env | grep -E "URL|HOST|PORT|DB"
+kubectl exec -n cloudmart <pod-name> -- env | sort
 ```
 
 Does every dependency URL match an existing Service name and port?

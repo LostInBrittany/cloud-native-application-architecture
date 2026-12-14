@@ -360,7 +360,7 @@ compute-service-hpa   Deployment/compute-service   cpu: 240m/200m   2         10
 compute-service-hpa   Deployment/compute-service   cpu: 190m/200m   2         10        6
 ```
 
-Each pod is capped at 500m by its CPU limit, so with 20 requests in flight the 2 pods are saturated (the TARGETS column shows the **average per pod**). The HPA reacts by adding pods (here 2 → 6 in one step, the ceiling computed in 1.5). The new pods take their share of the traffic and the average goes down.
+Each pod is capped at 500m by its CPU limit, so with 20 requests in flight the 2 pods are saturated (the TARGETS column shows the **average per pod**). The HPA reacts by adding pods (here 2 → 6 in one step, the ceiling computed in 1.5). The new pods take their share of the traffic and the average goes down. Your path may differ: the metrics lag behind the load, so you may see 2 → 4 → 5 and then a jump towards 10 even though the load has just ended. The scale-down below brings it back to 2 all the same.
 
 **Watch the pods scale:**
 
