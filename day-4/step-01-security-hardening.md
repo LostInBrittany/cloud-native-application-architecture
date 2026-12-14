@@ -23,7 +23,7 @@ Today we apply the **principle of least privilege** to our workloads.
 Let's examine what a default pod can do. Deploy a simple test pod:
 
 ```bash
-kubectl run test-pod --image=busybox:1.37 --rm -it --restart=Never -- sh
+kubectl run test-pod --image=busybox:1.38 --rm -it --restart=Never -- sh
 ```
 
 Once inside, try:
@@ -200,7 +200,7 @@ spec:
     fsGroup: 2000           # For volume permissions
   containers:
     - name: app
-      image: busybox:1.37
+      image: busybox:1.38
       command: ["sleep", "3600"]
       securityContext:
         allowPrivilegeEscalation: false  # Cannot gain more privileges
@@ -269,7 +269,7 @@ spec:
     fsGroup: 2000
   containers:
     - name: app
-      image: busybox:1.37
+      image: busybox:1.38
       command: ["sleep", "3600"]
       securityContext:
         allowPrivilegeEscalation: false
@@ -547,7 +547,7 @@ metadata:
 spec:
   containers:
     - name: app
-      image: busybox:1.37
+      image: busybox:1.38
       command: ["sleep", "3600"]
 ```
 
@@ -711,7 +711,7 @@ We have two services in `production`: `echo-service`, and `log-service`, which d
 A throwaway pod in the `default` namespace can call a service in `production`, and so can the Gateway:
 
 ```bash
-kubectl run np-test --image=busybox:1.37 --rm -i --restart=Never -- wget -O- -T 3 http://echo-service.production:8080/healthz
+kubectl run np-test --image=busybox:1.38 --rm -i --restart=Never -- wget -O- -T 3 http://echo-service.production:8080/healthz
 # Result: ok
 
 curl http://production.localhost:8080/echo/info
@@ -756,7 +756,7 @@ kubectl rollout status deployment/log-service -n production
 Repeat the tests:
 
 ```bash
-kubectl run np-test --image=busybox:1.37 --rm -i --restart=Never -- wget -O- -T 3 http://echo-service.production:8080/healthz
+kubectl run np-test --image=busybox:1.38 --rm -i --restart=Never -- wget -O- -T 3 http://echo-service.production:8080/healthz
 # Result: wget: can't connect to remote host ... Connection refused
 
 curl -i http://production.localhost:8080/echo/info
@@ -888,7 +888,7 @@ kubectl exec -n production deploy/echo-service -- wget -O- -T 3 http://example.c
 # Result: wget: can't connect to remote host ... Connection refused
 
 # Blocked: a pod of another namespace -> echo-service
-kubectl run np-test --image=busybox:1.37 --rm -i --restart=Never -- wget -O- -T 3 http://echo-service.production:8080/healthz
+kubectl run np-test --image=busybox:1.38 --rm -i --restart=Never -- wget -O- -T 3 http://echo-service.production:8080/healthz
 # Result: wget: can't connect to remote host ... Connection refused
 ```
 
@@ -1024,7 +1024,7 @@ spec:
   hostUsers: false  # Use a user namespace: container root is an unprivileged user on the node
   containers:
     - name: app
-      image: busybox:1.37
+      image: busybox:1.38
       command: ["sh", "-c", "cat /proc/self/uid_map; sleep 3600"]
 ```
 
@@ -1084,7 +1084,7 @@ kubectl label namespace vap-demo no-latest=enforce
 kubectl run bad --image=busybox:latest -n vap-demo --command -- sleep 60
 # Result: denied: Images must use an explicit tag other than :latest
 
-kubectl run good --image=busybox:1.37 -n vap-demo --command -- sleep 60
+kubectl run good --image=busybox:1.38 -n vap-demo --command -- sleep 60
 # Result: pod/good created
 
 kubectl delete namespace vap-demo

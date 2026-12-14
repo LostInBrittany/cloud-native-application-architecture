@@ -78,7 +78,7 @@ kubectl expose deployment web --port=80 --target-port=8080 --type=ClusterIP
 
 # Quick edits
 kubectl edit deployment web
-kubectl set image deployment/web nginx=nginx:1.29-alpine
+kubectl set image deployment/web nginx=nginx:1.30-alpine
 
 # Debugging
 kubectl describe pod mypod
@@ -166,7 +166,7 @@ A sensible companion to KCNA, and a stepping stone towards CKS.
 
 ### 1.6 CKNE (Certified Kubernetes Network Engineer) – new
 
-CKNE is the newest Kubernetes-track exam, focused on networking for Kubernetes and cloud native platforms. It was announced for November 2026 – check the official page for the current status.
+CKNE is the newest Kubernetes-track exam, focused on networking for Kubernetes and cloud native platforms. It launched in late 2026, and registration is open on the CNCF page (checked 2026-12-14).
 
 - **Format:** online, proctored, performance-based, 120 minutes
 - **Cost:** $445 USD with one reattempt included (CNCF page, checked 2026-12-13)

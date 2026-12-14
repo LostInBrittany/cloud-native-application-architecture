@@ -81,7 +81,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** "Runtime reality vs deployment theory": the manifest says what you asked for, `exec` shows what the process actually sees. Ephemeral containers let you keep minimal, hardened images and still debug them, without rebuilding or restarting the application container.
 
-**How you'll see it today:** [Step 4](./step-04-executing-commands.md#hands-on-debugging-log-service) checks `LOG_LEVEL`, calls the app with `wget` and lists `/app`; the [aside](./step-04-executing-commands.md#aside-debugging-a-container-with-no-shell) uses `kubectl debug -it <pod> --image=busybox:1.37 --target=log-service`. Later, [Step 6.4](./step-06-configmaps-secrets.md#64-a-configmap-change-does-not-restart-anything) and [Step 7](./step-07-health-probes.md#3-the-demo-break-it) use `exec` as a probe into a specific Pod. Day 1 background: [Immutability](../day-1/concepts.md#immutability).
+**How you'll see it today:** [Step 4](./step-04-executing-commands.md#hands-on-debugging-log-service) checks `LOG_LEVEL`, calls the app with `wget` and lists `/app`; the [aside](./step-04-executing-commands.md#aside-debugging-a-container-with-no-shell) uses `kubectl debug -it <pod> --image=busybox:1.38 --target=log-service`. Later, [Step 6.4](./step-06-configmaps-secrets.md#64-a-configmap-change-does-not-restart-anything) and [Step 7](./step-07-health-probes.md#3-the-demo-break-it) use `exec` as a probe into a specific Pod. Day 1 background: [Immutability](../day-1/concepts.md#immutability).
 
 **Common pitfalls:**
 
@@ -316,7 +316,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** Real applications need dozens of objects (StatefulSet, Services, ConfigMaps, Secrets). Helm lets you install, parametrise, upgrade and roll back such a bundle as a unit. It is only text templating: `helm template` shows the plain YAML that goes to the API server. Days 3 and 4 install their monitoring tools this way, with exact instructions.
 
-**How you'll see it today (optional step):** [Step 9](./step-09-helm.md#1-hands-on-installing-redis) installs a Redis chart as release `my-db` with `--version` pinned; [Step 9.4](./step-09-helm.md#4-customizing-the-release) upgrades with `--set` values and reads `helm history`; [Step 9.5](./step-09-helm.md#5-templating-under-the-hood) renders the templates with `helm template`.
+**How you'll see it today (optional step):** [Step 9](./step-09-helm.md#1-hands-on-installing-redis) installs a Redis chart from an OCI registry as release `my-db` with `--version` pinned; [Step 9.4](./step-09-helm.md#4-customizing-the-release) upgrades with `--set` values and reads `helm history`; [Step 9.5](./step-09-helm.md#5-templating-under-the-hood) renders the templates with `helm template`.
 
 **Common pitfalls:**
 
@@ -333,7 +333,7 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** It was not a bug or an attack, only a publisher changing its terms. The defence is the same: **pin** exact chart and image versions (and a **digest** for critical images), and keep a copy you control, such as a mirror in your own registry. This is why every third-party image and chart in this course has an exact version. Day 1 background: [Tags vs digests](../day-1/concepts.md#tags-vs-digests).
 
-**How you'll see it today:** The case study in [Step 9.1](./step-09-helm.md#1-hands-on-installing-redis): chart pinned with `--version 28.3.20` and the Redis image pinned with `image.digest=sha256:...`. Every manifest of the course uses a pinned tag such as `busybox:1.37` or `curlimages/curl:8.24.0`.
+**How you'll see it today:** The case study in [Step 9.1](./step-09-helm.md#1-hands-on-installing-redis): chart pinned with `--version 28.3.20` and the Redis image pinned with `image.digest=sha256:...`. Every manifest of the course uses a pinned tag such as `busybox:1.38` or `curlimages/curl:8.24.0`.
 
 **Common pitfalls:**
 
