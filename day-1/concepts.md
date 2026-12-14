@@ -8,41 +8,109 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Morning: the cloud native mindset**
 
-1. [What cloud native means (and does not)](#what-cloud-native-means-and-does-not)
-2. [The four architectural constraints](#the-four-architectural-constraints)
-3. [Containerized legacy vs cloud native: the twelve-factor app](#containerized-legacy-vs-cloud-native-the-twelve-factor-app)
-4. [DevOps, platform engineering and SRE](#devops-platform-engineering-and-sre)
-5. [The CNCF landscape as layers](#the-cncf-landscape-as-layers)
+1. [What the cloud is: characteristics, service and deployment models](#what-the-cloud-is-characteristics-service-and-deployment-models)
+2. [Infrastructure as Code, and pets vs cattle](#infrastructure-as-code-and-pets-vs-cattle)
+3. [Redundancy, multi-cloud and sovereignty](#redundancy-multi-cloud-and-sovereignty)
+4. [What cloud native means (and does not)](#what-cloud-native-means-and-does-not)
+5. [The four architectural constraints](#the-four-architectural-constraints)
+6. [Decoupling compute and storage, and APIs](#decoupling-compute-and-storage-and-apis)
+7. [Monoliths, microservices and the distributed monolith](#monoliths-microservices-and-the-distributed-monolith)
+8. [Containerized legacy vs cloud native: the twelve-factor app](#containerized-legacy-vs-cloud-native-the-twelve-factor-app)
+9. [DevOps, platform engineering and SRE](#devops-platform-engineering-and-sre)
+10. [The CNCF landscape as layers](#the-cncf-landscape-as-layers)
 
 **Afternoon: the labs**
 
-6. [Containers and isolation](#containers-and-isolation)
-7. [Image vs container](#image-vs-container)
-8. [Containers are not (only) Docker](#containers-are-not-only-docker)
-9. [Layers and build caching](#layers-and-build-caching)
-10. [Tags vs digests](#tags-vs-digests)
-11. [Immutability](#immutability)
-12. [Configuration outside the image](#configuration-outside-the-image)
-13. [Ephemeral filesystem and logs on stdout](#ephemeral-filesystem-and-logs-on-stdout)
-14. [k3s, k3d and real clusters](#k3s-k3d-and-real-clusters)
-15. [kubectl, kubeconfig and contexts](#kubectl-kubeconfig-and-contexts)
-16. [Kubernetes architecture at a glance](#kubernetes-architecture-at-a-glance)
-17. [Getting local images into the cluster](#getting-local-images-into-the-cluster)
-18. [Desired state and the reconciliation loop](#desired-state-and-the-reconciliation-loop)
-19. [Anatomy of a manifest: declarative vs imperative](#anatomy-of-a-manifest-declarative-vs-imperative)
-20. [Pods](#pods)
-21. [Pod status, events and kubectl describe](#pod-status-events-and-kubectl-describe)
-22. [Deployments and ReplicaSets](#deployments-and-replicasets)
-23. [Labels and selectors](#labels-and-selectors)
-24. [Services and EndpointSlices](#services-and-endpointslices)
-25. [Cluster DNS and service discovery](#cluster-dns-and-service-discovery)
-26. [ClusterIP, NodePort and LoadBalancer, and host ports](#clusterip-nodeport-and-loadbalancer-and-host-ports)
-27. [Horizontal scaling and statelessness](#horizontal-scaling-and-statelessness)
-28. [Connection-level load balancing](#connection-level-load-balancing)
+11. [Containers and isolation](#containers-and-isolation)
+12. [Image vs container](#image-vs-container)
+13. [Containers are not (only) Docker](#containers-are-not-only-docker)
+14. [Layers and build caching](#layers-and-build-caching)
+15. [Tags vs digests](#tags-vs-digests)
+16. [Immutability](#immutability)
+17. [Configuration outside the image](#configuration-outside-the-image)
+18. [Ephemeral filesystem and logs on stdout](#ephemeral-filesystem-and-logs-on-stdout)
+19. [Why orchestration: Compose, Swarm, Kubernetes and managed clusters](#why-orchestration-compose-swarm-kubernetes-and-managed-clusters)
+20. [k3s, k3d and real clusters](#k3s-k3d-and-real-clusters)
+21. [kubectl, kubeconfig and contexts](#kubectl-kubeconfig-and-contexts)
+22. [Kubernetes architecture at a glance](#kubernetes-architecture-at-a-glance)
+23. [Getting local images into the cluster](#getting-local-images-into-the-cluster)
+24. [Desired state and the reconciliation loop](#desired-state-and-the-reconciliation-loop)
+25. [Anatomy of a manifest: declarative vs imperative](#anatomy-of-a-manifest-declarative-vs-imperative)
+26. [Pods](#pods)
+27. [Pod status, events and kubectl describe](#pod-status-events-and-kubectl-describe)
+28. [Deployments and ReplicaSets](#deployments-and-replicasets)
+29. [Labels and selectors](#labels-and-selectors)
+30. [Services and EndpointSlices](#services-and-endpointslices)
+31. [Cluster DNS and service discovery](#cluster-dns-and-service-discovery)
+32. [ClusterIP, NodePort and LoadBalancer, and host ports](#clusterip-nodeport-and-loadbalancer-and-host-ports)
+33. [Horizontal scaling and statelessness](#horizontal-scaling-and-statelessness)
+34. [Connection-level load balancing](#connection-level-load-balancing)
 
 ---
 
 # Morning: the cloud native mindset
+
+## What the cloud is: characteristics, service and deployment models
+
+**What it is:** The cloud is computing resources that are neither on your machine nor in your company's server room. What makes it more than renting a virtual machine are the five essential characteristics of the NIST definition (2011):
+
+* **On-demand self-service:** you get resources yourself, through a console or an API, without asking a person.
+* **Broad network access:** the service runs on someone else's computers and is reached over the network.
+* **Resource pooling:** the provider shares its hardware between many customers (multi-tenancy) and hides where things physically run.
+* **Rapid elasticity:** resources can be added and removed quickly, as if the pool were unlimited.
+* **Measured service:** usage is metered, which drives both optimisation and billing.
+
+The **service models** say how much the provider runs for you: **IaaS** (machines, storage, networks), **PaaS** (building blocks such as application runtimes and databases: you bring code) and **SaaS** (finished software). The **deployment models** say whose cloud it is: **private** (one organisation, possibly operated by a third party), **community** (several organisations with shared concerns), **public** (anyone) and **hybrid** (several of these bound together).
+
+**Why it matters:** Cloud native applications are designed for these properties. Elasticity is only useful if the application can scale out; self-service and metering only pay off if infrastructure is created and destroyed by automation. The service model also decides what your team still has to run: on IaaS you operate the operating system and above, on PaaS mostly your code.
+
+**How you'll see it today:** The history and the definitions come from the morning deck [Introduction to the Cloud](./slides/README.md#02--introduction-to-the-cloud). Your k3d cluster gives a taste of self-service and elasticity on a laptop: a cluster in seconds, replicas added with one command.
+
+**Common pitfalls:**
+
+* Calling any hosted VM "the cloud". Without self-service, elasticity and metering it is classic hosting.
+* Thinking PaaS or SaaS means "no operations". The provider runs more, but configuration, data and access are still yours.
+
+**Go further:** [NIST SP 800-145, The NIST Definition of Cloud Computing](https://csrc.nist.gov/pubs/sp/800/145/final)
+
+## Infrastructure as Code, and pets vs cattle
+
+**What it is:** **Infrastructure as Code (IaC)** means describing infrastructure (servers, networks, clusters, the applications on them) in files that tools apply, instead of configuring it by hand. It comes in two main styles: **imperative** (a script of steps to run) and **declarative** (a description of the desired result, which the tool works out how to reach). Typical tools are Terraform and its open-source fork OpenTofu, Ansible, Chef and Puppet; Kubernetes manifests are IaC too.
+
+**Pets vs cattle** is the analogy that goes with it. A **pet** server has a name, is set up by hand and nursed back to health when it is ill. **Cattle** are numbered, identical and replaced when one is sick. IaC is what makes servers cattle: if a machine can be recreated from a file in minutes, there is no reason to repair it by hand.
+
+**Why it matters:** IaC makes infrastructure reviewable (changes go through Git), repeatable (the same file builds dev, staging and production) and recoverable (rebuild after a disaster). It is the natural companion of a cloud, where everything is an API call away.
+
+**How you'll see it today:** Every manifest in `k8s/day-1/` is declarative IaC: [Step 2.2](./step-02-deploy-to-k8s.md#step-22--inspect-and-apply-the-kubernetes-manifest) asks you to read it before applying it. Deleting a Pod in [Step 2.6](./step-02-deploy-to-k8s.md#step-26--prove-self-healing-the-aha-moment) is cattle in action: nobody repairs it, a new one replaces it.
+
+**Common pitfalls:**
+
+* Writing IaC and then fixing things by hand "just this once". The files stop describing reality, and the next apply undoes the fix or fails.
+* Keeping secrets in plain text in IaC files committed to Git.
+
+**Go further:** [Anatomy of a manifest: declarative vs imperative](#anatomy-of-a-manifest-declarative-vs-imperative) on this page · [The history of pets vs cattle – Randy Bias](https://cloudscaling.com/blog/cloud-computing/the-history-of-pets-vs-cattle/) · [OpenTofu](https://opentofu.org/)
+
+## Redundancy, multi-cloud and sovereignty
+
+**What it is:** **Redundancy** means having more than one of everything that can fail: two application servers behind a load balancer, a replicated database, RAID disks, a second data center. Each step adds cost and complexity (session handling, data synchronisation). The same question applies to the cloud provider itself: what if it fails? **Multi-cloud** (using several providers) answers it, and also addresses risks that are not technical:
+
+* **service interruption**, the obvious one;
+* **geopolitics and geoeconomics:** a provider is subject to its country's politics, sanctions and trade disputes;
+* **data sovereignty:** extra-territorial laws such as the US CLOUD Act can give foreign authorities access to data held by a provider from that country, wherever the data is stored;
+* **compliance:** GDPR and sector rules (banking, insurance, health) constrain where and how data is kept;
+* **vendor lock-in:** technical (proprietary APIs and services that have no equivalent elsewhere) and financial (data transfer, or egress, fees that make leaving expensive).
+
+**Why it matters:** Redundancy always has a price, and not having it has a price too, often a higher one. Choosing a provider is an architectural decision with legal and strategic consequences, not only a technical one. In Europe it has led to European providers (OVHcloud, Scaleway, Clever Cloud among others) and to "trusted cloud" qualifications such as France's SecNumCloud. The EU Data Act, applicable since September 2025, also requires providers to make switching easier and to phase out switching charges by January 2027.
+
+**How you'll see it today:** This is morning material, from [Introduction to the Cloud](./slides/README.md#02--introduction-to-the-cloud). In the labs, notice what keeps you portable: standard container images and Kubernetes manifests run on any provider's Kubernetes, and on your laptop.
+
+**Common pitfalls:**
+
+* Believing "we can always leave". Without portable formats and a tested exit plan, leaving is a project, not a decision.
+* Assuming that data stored in a European region is automatically protected from non-European law. The provider's nationality matters too.
+* Going multi-cloud by default. It multiplies the work; do it for a reason you can name.
+
+**Go further:** [EU Data Act – European Commission](https://digital-strategy.ec.europa.eu/en/policies/data-act) · [SecNumCloud – ANSSI](https://cyber.gouv.fr/secnumcloud-pour-les-fournisseurs-de-services-cloud)
 
 ## What cloud native means (and does not)
 
@@ -50,14 +118,16 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 **Why it matters:** If cloud native meant "runs in containers" or "runs on Kubernetes", moving an application there would be enough. It is not: an application lifted unchanged into a container keeps every assumption that made it fragile (one instance, local state, manual fixes). Cloud native is an architectural style, a response to scale, change and failure. It is judged by how the system behaves when things go wrong, not by which tools it uses.
 
-**How you'll see it today:** The morning discussion in the [Day 1 README](./README.md#what-cloud-native-is-and-is-not). In the afternoon, notice that the labs are less about commands than about properties: an image that never changes, a Pod you can delete without fear, a service found by name.
+As Holly Cummins puts it, cloud native is about culture, not containers. You can be cloud native without microservices (cloud native monoliths exist and do well), without containers (on a PaaS or with functions) and without Kubernetes (with IaC or another orchestrator). Microservices, containers and orchestrators are means, not goals.
+
+**How you'll see it today:** The morning deck [Cloud Native applications](./slides/README.md#03--cloud-native-applications) and the discussion in the [Day 1 README](./README.md#what-cloud-native-is-and-is-not). In the afternoon, notice that the labs are less about commands than about properties: an image that never changes, a Pod you can delete without fear, a service found by name.
 
 **Common pitfalls:**
 
 * Equating cloud native with a tool list, then measuring maturity by how many tools are installed.
 * Confusing cloud native with "in the cloud". The same principles apply on premises, and a hand-managed VM in a public cloud is not cloud native.
 
-**Go further:** [CNCF cloud native definition](https://github.com/cncf/toc/blob/main/DEFINITION.md)
+**Go further:** [CNCF cloud native definition](https://github.com/cncf/toc/blob/main/DEFINITION.md) · [Cloud Native is about Culture, Not Containers – Holly Cummins, InfoQ](https://www.infoq.com/presentations/cloud-native-culture/)
 
 ## The four architectural constraints
 
@@ -70,6 +140,8 @@ Each entry follows the same shape: what it is, why it matters, where you will se
 
 They depend on each other. You can only add and replace instances freely if they are stateless and immutable, and you only survive failure if replacing an instance is routine.
 
+The morning slides say the same thing from the design side, as "what you really need": **decoupled compute and storage**, **stateless applications**, **immutable infrastructure** and **APIs** (see the [next entry](#decoupling-compute-and-storage-and-apis)). Decoupling storage is how an application becomes stateless; immutable infrastructure is immutability applied to everything; APIs make each piece replaceable and independently scalable. Together they are what makes horizontal scaling and failure tolerance possible.
+
 **Why it matters:** Each constraint removes a class of problems, and breaking one quietly brings them back. A session kept in memory breaks scaling; a hand-patched server breaks repeatability; an instance that cannot be killed safely turns every node failure into an incident. Kubernetes assumes these constraints; it does not enforce them for you.
 
 **How you'll see it today:** Immutability in [Step 1.2](./step-01-containers.md#step-12--build-the-container-image), failure as normal in [Step 2.6](./step-02-deploy-to-k8s.md#step-26--prove-self-healing-the-aha-moment), horizontal scaling and statelessness in [Optional Step A](./step-02-deploy-to-k8s.md#optional-step-a--scaling-the-application-replicas). The morning question, "what breaks if you run five instances?", tests all four at once.
@@ -80,6 +152,38 @@ They depend on each other. You can only add and replace instances freely if they
 * Treating the constraints as Kubernetes rules. They are architecture rules; Kubernetes only makes violations visible sooner.
 
 **Go further:** [Immutability](#immutability) and [horizontal scaling and statelessness](#horizontal-scaling-and-statelessness) on this page · [The Twelve-Factor App](https://12factor.net/)
+
+## Decoupling compute and storage, and APIs
+
+**What it is:** **Decoupling compute and storage** means that the processes running your code (compute) keep no data of their own: data lives in services built to store it (databases, caches, object storage), reached over the network. **APIs** are the contracts through which the pieces talk. The restaurant analogy: you (the client) never walk into the kitchen (the server); you order from the waiter (the API), and the kitchen can change cooks without you noticing.
+
+The morning's running example is WordPress. A traditional install keeps three kinds of state on the application server: the database (often on the same machine), user sessions in memory and uploaded media on the local disk. Moving the database to its own server is not enough: sessions and media still tie each user to one server. Only when sessions go to a shared cache such as Redis and media go to object storage (S3) does the application server become (mostly) stateless, so that any copy can serve any request.
+
+**Why it matters:** This is the practical recipe behind statelessness and horizontal scaling. Compute can then be scaled, replaced and moved freely, while each storage service is scaled and protected with its own tools. APIs keep the coupling explicit, so a component can be rewritten or replaced without the others changing.
+
+**How you'll see it today:** The course services are already decoupled: they keep nothing locally, and `service-a` reaches `service-b` only through its HTTP API, by name ([Step 3](./step-03-communication.md#context-the-application-architecture)). Day 2 installs Redis with Helm, a storage service in its own right.
+
+**Common pitfalls:**
+
+* Decoupling the database and forgetting the other state: sessions, uploads, caches, generated files.
+* Sharing one database between several services "to keep it simple": they are coupled again, through the schema.
+
+**Go further:** [The four architectural constraints](#the-four-architectural-constraints) · [Horizontal scaling and statelessness](#horizontal-scaling-and-statelessness) on this page
+
+## Monoliths, microservices and the distributed monolith
+
+**What it is:** A **monolith** is one deployable application containing the user interface, the business logic and the data access, usually with one database. **Microservices** split the application into small services, each owning one part of the business domain and its own data, deployed and scaled independently and talking through APIs. A **distributed monolith** is the failure case: many services that still share a domain or a database, so that they must change and be deployed together. It has the costs of a distributed system and the coupling of a monolith.
+
+**Why it matters:** Microservices buy independent deployment and scaling, at the price of network calls, partial failures, distributed data and more operations. That trade is worth it only when the decoupling is real. A well-structured monolith that follows the cloud native constraints is a perfectly good cloud native application.
+
+**How you'll see it today:** `service-a` and `service-b` in [Step 3](./step-03-communication.md#context-the-application-architecture) are a tiny two-service system: deployed and scaled separately, and already showing a distributed system's questions (how does A find B? what if B is down?). Day 3 is about those questions: timeouts, retries and graceful degradation.
+
+**Common pitfalls:**
+
+* Splitting by technical layer (a "database service", a "UI service") instead of by business capability.
+* Starting with microservices for a small team and a young product. Splitting later, once the domain is understood, is usually cheaper.
+
+**Go further:** [Microservices – Martin Fowler and James Lewis](https://martinfowler.com/articles/microservices.html)
 
 ## Containerized legacy vs cloud native: the twelve-factor app
 
@@ -107,13 +211,13 @@ They depend on each other. You can only add and replace instances freely if they
 
 **What it is:** Three answers to "who builds, runs and fixes the system?":
 
-* **DevOps** is a culture and a set of practices, not a job title. The people who build a service also take part in running it, with shared goals, automation and fast feedback instead of a hand-over "over the wall" to operations.
+* **DevOps** is a culture and a set of practices, not a job title. It follows Extreme Programming (late 1990s) and the Agile Manifesto (2001), and it reacts to the **wall of confusion**: developers throwing releases over a wall to an operations team with different goals. In DevOps the people who build a service also take part in running it, with shared goals, automation and fast feedback in one loop from plan and code to deploy and monitor.
 * **Platform engineering** builds an internal platform (self-service tools, templates, documented "golden paths") so that application teams can deploy, observe and operate their services without each one becoming a Kubernetes expert. The platform is a product, and developers are its users.
-* **Site Reliability Engineering (SRE)**, from Google, treats operations as a software problem. Reliability targets are explicit **service level objectives (SLOs)**, and the gap between the target and 100% is an **error budget** the team can spend on change. Repetitive manual work, called **toil**, is measured and automated away.
+* **Site Reliability Engineering (SRE)**, from Google, treats operations as a software problem: an SRE is a software engineer who solves operational problems. Reliability is measured with **service level indicators (SLIs)**, such as availability or latency; the target for an SLI over a period is a **service level objective (SLO)**, agreed by business, developers and operators; a **service level agreement (SLA)** is the contract that says what happens (refunds, for example) when it is missed. The gap between the SLO and 100% is the **error budget**: while it lasts, ship features fast; when it runs low, slow down and work on reliability. Repetitive manual work, called **toil**, is measured and automated away.
 
 **Why it matters:** Cloud native shifts responsibilities. Kubernetes gives teams powerful self-service, and with it the power to break things. Someone has to decide what developers configure themselves (health checks, resources, scaling) and what the platform provides (clusters, gateways, observability). Unclear ownership is a common reason cloud native projects stall.
 
-**How you'll see it today:** Today you wear every hat on your own laptop: you build the image (developer), create the cluster (platform) and check that the service survives a deleted Pod (reliability). The later days separate the hats: resources and probes on Day 2, observability on Day 3, security and access control on Day 4.
+**How you'll see it today:** The morning deck [DevOps and SRE](./slides/README.md#04--devops-and-sre). In the labs, you wear every hat on your own laptop: you build the image (developer), create the cluster (platform) and check that the service survives a deleted Pod (reliability). The later days separate the hats: resources and probes on Day 2, observability on Day 3, security and access control on Day 4.
 
 **Common pitfalls:**
 
@@ -121,7 +225,7 @@ They depend on each other. You can only add and replace instances freely if they
 * Building a platform without asking its users, who then work around it.
 * Aiming for 100% availability. It is impossible and freezes change; an SLO states how much unreliability is acceptable.
 
-**Go further:** [Site Reliability Engineering – Google](https://sre.google/sre-book/table-of-contents/) · [CNCF Platforms white paper](https://tag-app-delivery.cncf.io/whitepapers/platforms/)
+**Go further:** [Site Reliability Engineering – Google](https://sre.google/sre-book/table-of-contents/), in particular [Service Level Objectives](https://sre.google/sre-book/service-level-objectives/) · [Manifesto for Agile Software Development](https://agilemanifesto.org/) · [CNCF Platforms white paper](https://tag-app-delivery.cncf.io/whitepapers/platforms/)
 
 ## The CNCF landscape as layers
 
@@ -132,7 +236,9 @@ They depend on each other. You can only add and replace instances freely if they
 | Runtime | Run, isolate and orchestrate workloads | containerd, Kubernetes, k3s |
 | Networking | Connect services, let traffic in | CoreDNS, Gateway API, Traefik |
 | Observability | Understand what the system is doing | Prometheus, OpenTelemetry, Fluent Bit, Grafana, Loki, Tempo |
-| Delivery | Package, configure and ship changes | Helm, Kustomize (Argo CD and Flux as next steps) |
+| Delivery | Package, configure and ship changes | Helm, Kustomize (Argo CD and Flux, the GitOps tools, as next steps) |
+
+The delivery layer is where **GitOps** lives: everything is described as code, Git is the single source of truth, and changes to the running system go through Git (a reviewed commit) rather than through commands typed against the cluster. An agent in the cluster keeps it in line with the repository, which is the [reconciliation loop](#desired-state-and-the-reconciliation-loop) applied to delivery.
 
 Not every tool in the course is a CNCF project: Traefik, Grafana, Loki and Tempo come from companies (Traefik Labs, Grafana Labs). The layers matter more than the badges.
 
@@ -145,7 +251,7 @@ Not every tool in the course is a CNCF project: Traefik, Grafana, Loki and Tempo
 * Picking tools before naming the problem ("we need a service mesh").
 * Reading "graduated" as "recommended for us". It signals maturity and adoption, not fit.
 
-**Go further:** [CNCF landscape](https://landscape.cncf.io/) · [CNCF projects](https://www.cncf.io/projects/)
+**Go further:** [CNCF landscape](https://landscape.cncf.io/) · [CNCF projects](https://www.cncf.io/projects/) · [OpenGitOps principles](https://opengitops.dev/)
 
 ---
 
@@ -288,6 +394,22 @@ When a Pod does need disk, it mounts a **volume**: an `emptyDir` volume is scrat
 * Logs of a deleted Pod are gone from `kubectl logs`; keeping them needs log shipping (Day 3).
 
 **Go further:** [Logging architecture – kubernetes.io](https://kubernetes.io/docs/concepts/cluster-administration/logging/) · [Volumes – kubernetes.io](https://kubernetes.io/docs/concepts/storage/volumes/)
+
+## Why orchestration: Compose, Swarm, Kubernetes and managed clusters
+
+**What it is:** An **orchestrator** runs containers for you across one or more machines: it places them, restarts them when they fail, scales them, connects them and rolls out new versions. The morning deck shows three levels. **Docker Compose** describes a multi-container application (a "stack") in one file and runs it on a single host. **Docker Swarm** groups several Docker hosts into a cluster with manager and worker nodes. **Kubernetes** is a full orchestrator: a richer object model, declarative desired state, self-healing, autoscaling and a large ecosystem, at the price of complexity. HashiCorp Nomad and PaaS platforms are other options.
+
+**Why it matters:** One container is easy. A production setup (load balancer, replicas, databases, volumes, dozens of microservices) operated by hand is not. But running Kubernetes itself is hard work too: networking, storage, etcd, upgrades and security are all yours on a self-managed cluster. Most organisations do not build their own servers, and most do not need to operate their own Kubernetes either: a certified **managed Kubernetes** service gives you the cluster while the provider handles the control plane.
+
+**How you'll see it today:** You use Docker alone in [Step 1](./step-01-containers.md#step-13--run-the-container-locally), then Kubernetes from [Step 2](./step-02-deploy-to-k8s.md#step-22--inspect-and-apply-the-kubernetes-manifest): compare how you start, restart and scale the same service in each. The morning deck is [Introduction to Kubernetes](./slides/README.md#07--introduction-to-kubernetes).
+
+**Common pitfalls:**
+
+* Reaching for Kubernetes by default. For one or two services, Compose or a PaaS may be the simpler, better choice.
+* Running a self-managed production cluster without the team to operate it. Tutorials stop at a working cluster; a production-ready one is a much longer climb.
+* Confusing the roles: the cluster operator, the cluster administrator and the developer need very different skills.
+
+**Go further:** [Compose Specification](https://compose-spec.io/) · [Certified Kubernetes conformance – CNCF](https://www.cncf.io/training/certification/software-conformance/) · [Kubernetes architecture at a glance](#kubernetes-architecture-at-a-glance) on this page
 
 ## k3s, k3d and real clusters
 
